@@ -1,0 +1,129 @@
+import httpx
+import pytest
+
+from bounmcp.db import connect, get_catalog_course, get_prerequisites, get_quota, get_sections
+from bounmcp.ingest.http import RegClient
+from bounmcp.ingest.run import run_catalog_ingest, run_schedule_ingest
+
+from .conftest import fixture_bytes
+
+TERM = "2026/2027-1"
+
+
+def _schedule_handler(req: httpx.Request) -> httpx.Response:
+    path = req.url.path
+    if "ectsdepsel" in path:
+        return httpx.Response(200, content=fixture_bytes("ectsdepsel.html"))
+    if "sch.asp" in path:
+        if req.url.params.get("kisaadi") == "CMPE":
+            return httpx.Response(200, content=fixture_bytes("sch_cmpe.html"))
+        return httpx.Response(200, content=fixture_bytes("sch_cmpe_nobolum.html"))
+    if "quotasearch" in path:
+        return httpx.Response(200, content=fixture_bytes("quota_cmpe362.html"))
+    if "prerequisitecheck" in path:
+        if req.url.params.get("code") == "202":
+            return httpx.Response(200, content=fixture_bytes("prereq_math202.html"))
+        return httpx.Response(200, content=fixture_bytes("prereq_cmpe492.html"))
+    return httpx.Response(404)
+
+
+def _client(tmp_path, handler):
+    return RegClient(tmp_path, transport=httpx.MockTransport(handler), sleep=lambda s: None)
+
+
+def test_schedule_ingest_filters_and_counts(tmp_path):
+    requests: list[str] = []
+
+    def handler(req):
+        requests.append(req.url.path + "?" + str(req.url.params))
+        return _schedule_handler(req)
+
+    conn = connect(":memory:")
+    stats = run_schedule_ingest(
+        _client(tmp_path, handler), conn, TERM, {"CMPE"}, with_quotas=True, with_prereqs=True, log=lambda m: None
+    )
+    assert stats.departments == 83
+    assert stats.sections == 98
+    assert stats.quotas == 98
+    assert stats.prereqs == len({s["code"] for s in _all_sections(conn)})
+    assert stats.fallbacks == 0
+    assert sum(1 for r in requests if "sch.asp" in r) == 1           # only CMPE fetched
+    assert get_sections(conn, "CMPE101", TERM)
+    assert get_quota(conn, "CMPE362", "01", TERM)["capacity"] == 42
+    assert get_prerequisites(conn, "CMPE492")["found"] is False
+
+
+def test_schedule_ingest_without_filter_fetches_every_pair(tmp_path):
+    requests: list[str] = []
+
+    def handler(req):
+        requests.append(req.url.path)
+        return _schedule_handler(req)
+
+    conn = connect(":memory:")
+    stats = run_schedule_ingest(
+        _client(tmp_path, handler), conn, TERM, None, with_quotas=False, with_prereqs=False, log=lambda m: None
+    )
+    assert sum(1 for r in requests if "sch.asp" in r) == 83
+    assert stats.sections == 98 and stats.quotas == 0 and stats.prereqs == 0
+
+
+def test_schedule_ingest_counts_fallback(tmp_path):
+    def handler(req):
+        if "ectsdepsel" in req.url.path:
+            return httpx.Response(200, content=fixture_bytes("ectsdepsel.html"))
+        return httpx.Response(200, content=fixture_bytes("sch_cmpe_badterm.html"))
+
+    conn = connect(":memory:")
+    stats = run_schedule_ingest(
+        _client(tmp_path, handler), conn, "2026/2027-2", {"CMPE"}, with_quotas=False, with_prereqs=False, log=lambda m: None
+    )
+    assert stats.fallbacks == 1 and stats.sections == 0
+
+
+def test_schedule_ingest_rejects_malformed_term(tmp_path):
+    conn = connect(":memory:")
+    with pytest.raises(ValueError, match="YYYY/YYYY-N"):
+        run_schedule_ingest(
+            _client(tmp_path, _schedule_handler), conn, "2026-2027-1", None, with_quotas=False, with_prereqs=False, log=lambda m: None
+        )
+
+
+def _all_sections(conn):
+    return [dict(r) for r in conn.execute("select code from section").fetchall()]
+
+
+def test_catalog_ingest_paginates(tmp_path):
+    item1 = {"dersStokKod": 1, "ders": "CMPE 362", "ad": "SIG", "adTurkce": "S", "kredi": 3.0, "ects": 5.0,
+             "tul": "3+0+0", "bolumKod": 60, "dersAcik": True, "syllabusId": 818, "syllabusMevcut": True,
+             "syllabusYayinda": False}
+    item2 = {"dersStokKod": 2, "ders": "EE  212", "ad": "X", "adTurkce": "Y", "kredi": 4.0, "ects": 6.0,
+             "tul": "", "bolumKod": 61, "dersAcik": True, "syllabusId": None, "syllabusMevcut": False,
+             "syllabusYayinda": False}
+    pages = {
+        1: {"items": [item1], "totalCount": 2, "page": 1, "pageSize": 1, "totalPages": 2},
+        2: {"items": [item2], "totalCount": 2, "page": 2, "pageSize": 1, "totalPages": 2},
+    }
+    seen = []
+
+    def handler(req):
+        seen.append(dict(req.url.params))
+        return httpx.Response(200, json=pages[int(req.url.params["page"])])
+
+    conn = connect(":memory:")
+    assert run_catalog_ingest(_client(tmp_path, handler), conn, None, page_size=1, log=lambda m: None) == 2
+    assert seen[0]["pageSize"] == "1" and "bolumKod" not in seen[0]
+    assert get_catalog_course(conn, "EE212")["name"] == "X"
+    assert get_catalog_course(conn, "CMPE362")["syllabus_id"] == 818
+
+
+def test_catalog_ingest_passes_bolum_kod(tmp_path):
+    seen = []
+
+    def handler(req):
+        seen.append(dict(req.url.params))
+        return httpx.Response(200, json={"items": [], "totalCount": 0, "page": 1, "pageSize": 100, "totalPages": 0})
+
+    conn = connect(":memory:")
+    assert run_catalog_ingest(_client(tmp_path, handler), conn, 60, log=lambda m: None) == 0
+    assert seen == [{"page": "1", "pageSize": "100", "bolumKod": "60"}]
