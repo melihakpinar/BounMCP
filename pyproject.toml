@@ -1,0 +1,29 @@
+[project]
+name = "bounmcp"
+version = "0.1.0"
+description = "MCP server for Boğaziçi University course planning"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp[cli]>=2,<3",
+    "httpx>=0.28",
+    "tenacity>=9",
+    "selectolax>=1.0",
+    "pydantic>=2.9",
+]
+
+[project.scripts]
+bounmcp = "bounmcp.server:main"
+bounmcp-ingest = "bounmcp.ingest.cli:main"
+
+[project.optional-dependencies]
+http = ["uvicorn>=0.30"]
+
+[dependency-groups]
+dev = ["pytest>=8", "anyio>=4"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["uv_build>=0.11.25,<0.12.0"]
+build-backend = "uv_build"

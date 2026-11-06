@@ -1,0 +1,104 @@
+"""Typed records shared by the ingest layer, the database and the MCP tools."""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Day = Literal["M", "T", "W", "Th", "F", "St", "Su"]
+MeetingKind = Literal["LEC", "PS", "LAB"]
+QuotaValue = int | Literal["Unlimited", "Consent Of Instructor"]
+
+
+def normalize_code(raw: str) -> str:
+    """'EE  212' -> 'EE212', 'cmpe 250' -> 'CMPE250'."""
+    return re.sub(r"\s+", "", raw).upper()
+
+
+def parse_decimal(s: str | None) -> float | None:
+    """Accept '3,5', '3.00' and blanks (registration pages use comma decimals)."""
+    if s is None:
+        return None
+    s = s.strip()
+    if not s:
+        return None
+    return float(s.replace(",", "."))
+
+
+class Meeting(BaseModel):
+    kind: MeetingKind
+    idx: int = Field(ge=1)
+    day: Day
+    slot: int = Field(ge=1, le=14)
+    room: str = ""
+
+
+class Section(BaseModel):
+    term: str
+    kisaadi: str
+    code: str
+    section: str
+    name: str
+    credits: float | None
+    ects: float | None
+    instructor: str
+    exam_date: date | None
+    exam_slot: int | None
+    required_for: list[str]
+    departments: list[str]
+    meetings: list[Meeting]
+    warnings: list[str]
+
+
+class Department(BaseModel):
+    kisaadi: str
+    name: str
+
+
+class QuotaRow(BaseModel):
+    department: str
+    status: str
+    quota: QuotaValue
+    current: int
+
+
+class Quota(BaseModel):
+    code: str
+    section: str
+    term: str
+    capacity: int | None
+    open_only_for: list[str]
+    not_open_for: list[str]
+    rows: list[QuotaRow]
+    found: bool
+
+
+class PrereqCondition(BaseModel):
+    gpa_limit: float
+    senior: bool
+    junior: bool
+    consent_and: bool
+    consent_or: bool
+
+
+class Prerequisites(BaseModel):
+    code: str
+    and_groups: list[list[str]]
+    alternatives: list[list[str]]
+    conditions: PrereqCondition | None
+    corequisites: list[str]
+    found: bool
+
+
+class CatalogCourse(BaseModel):
+    code: str
+    name: str
+    name_tr: str | None
+    credits: float | None
+    ects: float | None
+    tul: str | None
+    bolum_kod: int | None
+    syllabus_id: int | None

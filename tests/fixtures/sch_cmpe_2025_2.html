@@ -1,0 +1,4342 @@
+
+
+<html>
+<HEAD>
+<title>Schedule</title>
+<meta http-equiv="Content-Type" content="text/html; charset=iso8859-9" />
+<link rel="stylesheet" href="//code.jquery.com/ui/1.11.4/themes/smoothness/jquery-ui.css" />
+<link rel="stylesheet" type="text/css" href="../inc/regstyle.css" />
+<script src="/BUIS/js/jquery-1.10.2.min.js"></script>
+<script src="/BUIS/js/jquery-ui-1.10.3.min.js"></script>
+
+<script type="text/javascript">
+    function OpenMap(tdBbj) {
+        var text = $(tdBbj).text().trim(); // Metnin tamamını al ve boşlukları temizle
+        if (text != "") {
+            var scrollTop = $(document).scrollTop() + 100;
+            
+            // "split(" ")[0]" kaldırıldı. Artık "VB 200" tam gönderiliyor
+            var fullRoom = encodeURIComponent(text); 
+            
+            // Önbellek sorununu çözmek için Math.random eklendi
+            $("#gMapFrame").attr("src", "sch_map.asp?BN=" + fullRoom + "&v=" + Math.random());
+            $("#gMap").dialog({ 
+                modal: true, 
+                minWidth: 630, 
+                minHeight: 510, 
+                height: "auto", 
+                width: "auto", 
+                overflow: "hidden",
+                close: function() {
+                    // Kapatıldığında içeriği temizle ki bir sonraki tıklamada eski veri görünmesin
+                    $("#gMapFrame").attr("src", "");
+                }
+            });
+            $('.ui-dialog').css('top', scrollTop + 'px');
+            window.scrollTo(0, scrollTop - 100);
+        }
+    }
+</script>
+
+	<script Lang="JScript">
+		function showQuota(ab,co,se,te) {
+			window.open('quotasearch.asp?abbr='+ab+'&code='+co+'&section='+se+'&donem='+te, 'myWin', 'resizable,scrollbars,width=500, height=400');
+		}
+	</script>
+
+<style>
+    .schtd2.labps {
+        background-color: #c7d2c8;
+        color:#8e5353;
+        ;
+    }
+     .schtd.labps {
+        background-color: #fffff6;
+        color:#8e5353;
+        ;
+    }
+</style>
+</HEAD>
+<body bgcolor="#FFFFFF" bgproperties="fixed">
+<font class='bodytextdark'><font size='+1'>Course Schedule</font>
+<br>
+<IMG  src='/images/pro_nav_btmline.gif' width='430' height='1'>
+<br>
+
+
+    
+<table width="250px">
+ <tr>
+    <td witdh=50% Class="bodytextdark">Semester   :</td>
+    <td witdh=50% Class="bodytextdark">2025/2026-2</td>
+ </tr>
+ <tr>
+    <td witdh=50% Class="bodytextdark">
+    Department :
+    </td>
+    <td witdh=50% Class="bodytextdark">CMPE</td>
+ </tr>
+</table>
+    <p style="font-size:10pt; color:black; font-weight:normal;">Click on to the classroom to view it on the campus map. <br /></p>
+<hr>
+
+    
+
+    <table style="margin:20px 0">
+        <tr>		 
+            <td colspan=10 class="bodygray" style="font-family:Verdana, Arial, Helvetica; font-weight:bold">
+                The <u>course</u> slots are as follows :
+            </td>
+        </tr>
+        <tr>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 1</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 09:00 - 09:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 2</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 10:00 - 10:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 3</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 11:00 - 11:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 4</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 12:00 - 12:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 5</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 13:00 - 13:50</td>
+  
+                </tr><tr>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 6</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 14:00 - 14:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 7</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 15:00 - 15:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 8</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 16:00 - 16:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 9</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 17:00 - 17:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 10</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 18:00 - 18:50</td>
+  
+                </tr><tr>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 11</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 19:00 - 19:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 12</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 20:00 - 20:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 13</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 21:00 - 21:50</td>
+  
+            <td class="bodygray" style="font-size:11px; white-space: nowrap; text-align:right;"><b>Slot 14</td>
+			<td class="bodygray" style="font-size:11px; white-space: nowrap; padding-right:20px;">: 22:00 - 22:50</td>
+
+        </tr>
+    </table>
+
+<table border="1" cellpadding="3" width="1300px" style="border-collapse: collapse" bordercolor="#111111" cellspacing="0">
+ <tr class="schtitle">
+    <td width=5% align=left>Code.Sec</td>
+    <td width=5%>Desc.</td>
+    <td width=12% align=left>Name</td>
+    <td width=2% align=left>Cr.</td>
+    <td width=2% align=left>Ects</td>
+
+    <td width=5% align=left>Instr.</td>
+    <td width=5% align=left>Days</td>
+    <td width=4% align=left>Hours</td>
+                <td width=5% align=left>Course Delivery Method</td>
+    <td width=5% align=left>Final Exam Location</td>
+
+    <td width=11% align=left>Rooms</td>
+    <td width=7% align=left>Exam</td>
+    <td width=4% align=left>Sl.</td>
+    <td width=7% align=left><a class="title" href="#reqdept">Required for Dept.(*)</a></td>
+    <td width=5% align=left>Departments</td>
+
+
+     
+    </tr>
+
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE142.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE142&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>DIGITAL SYSTEMS&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>MEHMET ALPER ŞEN&nbsp;</td>
+		<td>TThTh&nbsp;</td>
+		<td>712&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>05.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>FF&nbsp;</td>
+		<td>67&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM HW LAB</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM HW LAB</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>P.S.&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>T&nbsp;</td>
+		<td>9&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>FF&nbsp;</td>
+		<td>89&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM HW LAB</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM HW LAB</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE150.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE150&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>INTRODUCTION TO COMPUTING&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>5&nbsp;</td>
+
+		<td>MUHAMMED GÖLEÇ&nbsp;</td>
+		<td>M&nbsp;</td>
+		<td>3&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">NH 301</span>&nbsp;</td>
+        
+			<td>02.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>EE,IE&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>TTT&nbsp;</td>
+		<td>678&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>EE,IE&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>P.S.&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>M&nbsp;</td>
+		<td>4&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">NH 301</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>EE,IE&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE150.02</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE150&section=02&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>INTRODUCTION TO COMPUTING&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>5&nbsp;</td>
+
+		<td>MUHAMMED GÖLEÇ&nbsp;</td>
+		<td>M&nbsp;</td>
+		<td>5&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">NH 301</span>&nbsp;</td>
+        
+			<td>02.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>CE,CET&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>WWW&nbsp;</td>
+		<td>345&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>EE,IE&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>P.S.&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>M&nbsp;</td>
+		<td>6&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">NH 301</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>CE,CET&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>FFF&nbsp;</td>
+		<td>123&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>CE,CET&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>FFF&nbsp;</td>
+		<td>678&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>CE,CET&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE160.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE160&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>OBJECT ORIENTED PROGRAMMING&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>BERK GÖKBERK&nbsp;</td>
+		<td>MMW&nbsp;</td>
+		<td>898&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>05.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>BERK GÖKBERK&nbsp;</td>
+		<td>ThTh&nbsp;</td>
+		<td>89&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE230.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE230&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SYSTEMS PROGRAMMING&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>CAN ÖZTURAN&nbsp;</td>
+		<td>TTTh&nbsp;</td>
+		<td>127&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>04.06.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>P.S.&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>MM&nbsp;</td>
+		<td>78&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE240.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE240&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>DIGITAL SYSTEMS&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>MEHMET ALPER ŞEN&nbsp;</td>
+		<td>TThTh&nbsp;</td>
+		<td>434&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span>&nbsp;</td>
+        
+			<td>05.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>FF&nbsp;</td>
+		<td>12&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM HW LAB</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM HW LAB</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>P.S.&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>T&nbsp;</td>
+		<td>8&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>FF&nbsp;</td>
+		<td>34&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM HW LAB</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM HW LAB</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE260.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE260&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>PRINCIPLES OF PROGRAMMING LANGUAGES&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>5&nbsp;</td>
+
+		<td>MEHMET TURAN&nbsp;</td>
+		<td>MMT&nbsp;</td>
+		<td>343&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">KP 01</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">KP 01</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">EF 206</span>&nbsp;</td>
+        
+			<td>09.06.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE321.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE321&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>INTRODUCTION TO DATABASE SYSTEMS&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>ARZUCAN ÖZGÜR TÜRKMEN&nbsp;</td>
+		<td>WWW&nbsp;</td>
+		<td>256&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>21.05.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE350.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE350&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>FORMAL LANGUAGES & AUTOMATA THEORY&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>5&nbsp;</td>
+
+		<td>DOĞAN ULUS&nbsp;</td>
+		<td>WWTh&nbsp;</td>
+		<td>343&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>06.06.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE354.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE354&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SOFTWARE ENGINEERING&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>7&nbsp;</td>
+
+		<td>SUZAN ÜSKÜDARLI&nbsp;</td>
+		<td>TTT&nbsp;</td>
+		<td>134&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">NH 305</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>23.05.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>ThTh&nbsp;</td>
+		<td>56&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">NH 401</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">NH 401</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>P.S.&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>STAFF STAFF&nbsp;</td>
+		<td>W&nbsp;</td>
+		<td>7&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE362.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE362&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>INTRODUCTION TO SIGNAL PROCESSING FOR COMPUTER ENGINEERS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>5&nbsp;</td>
+
+		<td>FATİH ALAGÖZ&nbsp;</td>
+		<td>MMT&nbsp;</td>
+		<td>125&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>20.05.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE362.02</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE362&section=02&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>INTRODUCTION TO SIGNAL PROCESSING FOR COMPUTER ENGINEERS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>5&nbsp;</td>
+
+		<td>FATİH ALAGÖZ&nbsp;</td>
+		<td>MMT&nbsp;</td>
+		<td>346&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A2</span>&nbsp;</td>
+        
+			<td>20.05.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE400.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE400&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>ENGINEERING INTERNSHIP&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>FATİH ALAGÖZ&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>01.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE416.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE416&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>INTRODUCTION TO CRYPTOGRAPHY&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>MEHMET HÜSEYİN TEMEL&nbsp;</td>
+		<td>MMM&nbsp;</td>
+		<td>234&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span>&nbsp;</td>
+        
+			<td>21.05.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE460.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE460&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>INTRODUCTION TO COMPUTER GRAPHICS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>LALE AKARUN&nbsp;</td>
+		<td>TTW&nbsp;</td>
+		<td>232&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span>&nbsp;</td>
+        
+			<td>06.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE475.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE475&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>COMPUTER NETWORKS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>CEM ERSOY&nbsp;</td>
+		<td>TTTh&nbsp;</td>
+		<td>672&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span>&nbsp;</td>
+        
+			<td>10.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE476.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE476&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>DISTRIBUTED SYSTEMS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>ŞEFİK ŞUAYB ARSLAN&nbsp;</td>
+		<td>TTTh&nbsp;</td>
+		<td>236&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span>&nbsp;</td>
+        
+			<td>08.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE483.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE483&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS BLOCKCHAIN PROGRAMMING&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>CAN ÖZTURAN&nbsp;</td>
+		<td>MFF&nbsp;</td>
+		<td>612&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span>&nbsp;</td>
+        
+			<td>03.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE485.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE485&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS INTRODUCTION TO GAME PROGRAMMING&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>5&nbsp;</td>
+
+		<td>BAHRİ ATAY ÖZGÖVDE&nbsp;</td>
+		<td>MWW&nbsp;</td>
+		<td>567&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span>&nbsp;</td>
+        
+			<td>09.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE487.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE487&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS APPLIED COMPUTER NETWORKS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>EREN SOYAK&nbsp;</td>
+		<td>MMM&nbsp;</td>
+		<td>789&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span>&nbsp;</td>
+        
+			<td>08.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE491.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE491&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL PROJECT IN COMPUTER ENGINEERING&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>SUZAN ÜSKÜDARLI&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>08.06.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE492.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE492&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>PROJECT&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>8&nbsp;</td>
+
+		<td>SUZAN ÜSKÜDARLI&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE496.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE496&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SP.TOP.IN CMPE:HUMAN COMPUTER INTERACTIO&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>SADIK FİKRET GÜRGEN&nbsp;</td>
+		<td>TWW&nbsp;</td>
+		<td>445&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span>&nbsp;</td>
+        
+			<td>10.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE499.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE499&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS FUNCTIONAL PROGRAMMING&VERIFICATION&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>MEHMET HÜSEYİN TEMEL&nbsp;</td>
+		<td>WWW&nbsp;</td>
+		<td>456&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span>&nbsp;</td>
+        
+			<td>20.05.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE49G.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE49G&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS FUNDAMENTALS OF PARTICLE-BASED SIMULATIONS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>HÜSEYİN BİRKAN YILMAZ&nbsp;</td>
+		<td>WWW&nbsp;</td>
+		<td>123&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span>&nbsp;</td>
+        
+			<td>21.05.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE510.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE510&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>MACHINE TRANSLATION&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>TUNGA GÜNGÖR&nbsp;</td>
+		<td>WWW&nbsp;</td>
+		<td>678&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span>&nbsp;</td>
+        
+			<td>05.06.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE524.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE524&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>COMPUTER NETWORK DESIGN&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>CEM ERSOY&nbsp;</td>
+		<td>WWW&nbsp;</td>
+		<td>123&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span>&nbsp;</td>
+        
+			<td>03.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE532.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE532&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPEECH PROCESSING&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>SADIK FİKRET GÜRGEN&nbsp;</td>
+		<td>TTT&nbsp;</td>
+		<td>567&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B3</span>&nbsp;</td>
+        
+			<td>04.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE538.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE538&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>3D COMPUTER VISION&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>LALE AKARUN&nbsp;</td>
+		<td>ThThTh&nbsp;</td>
+		<td>234&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A4</span>&nbsp;</td>
+        
+			<td>21.05.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE544.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE544&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>PATTERN RECOGNITION&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>İNCİ MELİHA BAYTAŞ&nbsp;</td>
+		<td>MMM&nbsp;</td>
+		<td>123&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span>&nbsp;</td>
+        
+			<td>22.05.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE549.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE549&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>BIOINFORMATICS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>ARZUCAN ÖZGÜR TÜRKMEN&nbsp;</td>
+		<td>ThThTh&nbsp;</td>
+		<td>456&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span>&nbsp;</td>
+        
+			<td>09.06.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE567.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE567&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>BROADBAND WIRELESS NETWORKS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>HÜSEYİN BİRKAN YILMAZ&nbsp;</td>
+		<td>ThThTh&nbsp;</td>
+		<td>678&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span>&nbsp;</td>
+        
+			<td>04.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE579.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE579&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GRADUATE SEMINAR&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>1&nbsp;</td>
+
+		<td>TUNGA GÜNGÖR&nbsp;</td>
+		<td>T&nbsp;</td>
+		<td>4&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM AVS</span>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE585.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE585&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS MULTIMODAL ARTIFICIAL INTELLIGENCE&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>MEHMET TURAN&nbsp;</td>
+		<td>TTT&nbsp;</td>
+		<td>678&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span>&nbsp;</td>
+        
+			<td>10.06.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE58E.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE58E&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS CLOUD AND EDGE COMPUTING SECURITY&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>BAHRİ ATAY ÖZGÖVDE&nbsp;</td>
+		<td>TTT&nbsp;</td>
+		<td>345&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B4</span>&nbsp;</td>
+        
+			<td>23.05.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE58L.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE58L&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS NEURO-SYMBOLIC ARTIFICIAL INTELLIGENCE&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>EMRE UĞUR&nbsp;</td>
+		<td>TTT&nbsp;</td>
+		<td>678&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B4</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B4</span>&nbsp;</td>
+        
+			<td>01.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE58M.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE58M&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS TECHNOVATION:TECHNOLOGY TRENDS & INNOVATION&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>OĞUZ TOSUN&nbsp;</td>
+		<td>ThThTh&nbsp;</td>
+		<td>789&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span>&nbsp;</td>
+        
+			<td>22.05.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE58T.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE58T&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS ADVANCED NATURAL LANGUAGE PROCESSING&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>TUNGA GÜNGÖR&nbsp;</td>
+		<td>TTT&nbsp;</td>
+		<td>678&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span>&nbsp;</td>
+        
+			<td>06.06.2026&nbsp;</td>
+			<td>1&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE58Z.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE58Z&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS IN COMPUTER ENGINEERING:INTRODUCTION TO BIOMETRICS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>BERK GÖKBERK&nbsp;</td>
+		<td>WWW&nbsp;</td>
+		<td>567&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B3</span>&nbsp;</td>
+        
+			<td>21.05.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE590.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE590&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SP.TP.DOMAIN SPECIFIC ARCHITECTURES&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>ARDA YURDAKUL&nbsp;</td>
+		<td>MMM&nbsp;</td>
+		<td>345&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A6</span>&nbsp;</td>
+        
+			<td>04.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE591.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE591&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS DEEP LEARNING IN ROBOTICS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>EMRE UĞUR&nbsp;</td>
+		<td>MMM&nbsp;</td>
+		<td>456&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span>&nbsp;</td>
+        
+			<td>06.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE597.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE597&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS DEEP LEARNING&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>İNCİ MELİHA BAYTAŞ&nbsp;</td>
+		<td>TTT&nbsp;</td>
+		<td>123&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A3</span>&nbsp;</td>
+        
+			<td>02.06.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE599.02</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE599&section=02&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GUIDED RESEARCH IN MS-I&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>MEHMET ALPER ŞEN&nbsp;</td>
+		<td>MMTT&nbsp;</td>
+		<td>1212&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>MEHMET ALPER ŞEN&nbsp;</td>
+		<td>WW&nbsp;</td>
+		<td>12&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE599.04</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE599&section=04&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GUIDED RESEARCH IN MS-I&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>EMRE UĞUR&nbsp;</td>
+		<td>WWWW&nbsp;</td>
+		<td>1234&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>EMRE UĞUR&nbsp;</td>
+		<td>FF&nbsp;</td>
+		<td>56&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE599.05</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE599&section=05&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GUIDED RESEARCH IN MS-I&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>TUNGA GÜNGÖR&nbsp;</td>
+		<td>MMMM&nbsp;</td>
+		<td>1234&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>TUNGA GÜNGÖR&nbsp;</td>
+		<td>TT&nbsp;</td>
+		<td>12&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE599.07</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE599&section=07&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GUIDED RESEARCH IN MS-I&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>FATİH ALAGÖZ&nbsp;</td>
+		<td>ThThThTh&nbsp;</td>
+		<td>1234&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>FATİH ALAGÖZ&nbsp;</td>
+		<td>ThTh&nbsp;</td>
+		<td>56&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE599.08</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE599&section=08&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GUIDED RESEARCH IN MS-I&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>SUZAN ÜSKÜDARLI&nbsp;</td>
+		<td>WWWW&nbsp;</td>
+		<td>1234&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>SUZAN ÜSKÜDARLI&nbsp;</td>
+		<td>FF&nbsp;</td>
+		<td>23&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE59A.07</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE59A&section=07&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GUIDED RESEARCH IN MS-II&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>FATİH ALAGÖZ&nbsp;</td>
+		<td>FFFF&nbsp;</td>
+		<td>1234&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>08.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE59A.08</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE59A&section=08&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GUIDED RESEARCH IN MS-II&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>SUZAN ÜSKÜDARLI&nbsp;</td>
+		<td>FFFF&nbsp;</td>
+		<td>3456&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>08.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE59G.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE59G&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS NANONETWORKING&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>HÜSEYİN BİRKAN YILMAZ&nbsp;</td>
+		<td>ThThTh&nbsp;</td>
+		<td>123&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM B5</span>&nbsp;</td>
+        
+			<td>05.06.2026&nbsp;</td>
+			<td>3&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE59L.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE59L&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SPECIAL TOPICS REAL TIME EMBEDDED SYSTEMS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>ARDA YURDAKUL&nbsp;</td>
+		<td>ThThTh&nbsp;</td>
+		<td>456&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span> <span style="color:red">|</span> <span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM A5</span>&nbsp;</td>
+        
+			<td>09.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE690.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>LALE AKARUN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE690.02</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=02&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>FATİH ALAGÖZ&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE690.03</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=03&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>ŞEFİK ŞUAYB ARSLAN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE690.04</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=04&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>İNCİ MELİHA BAYTAŞ&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE690.05</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=05&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>CEM ERSOY&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE690.06</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=06&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>BERK GÖKBERK&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE690.07</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=07&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>TUNGA GÜNGÖR&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE690.08</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=08&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>SADIK FİKRET GÜRGEN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE690.09</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=09&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>BAHRİ ATAY ÖZGÖVDE&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE690.10</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=10&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>ARZUCAN ÖZGÜR TÜRKMEN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE690.11</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=11&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>CAN ÖZTURAN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE690.12</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=12&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>CEM SAY&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE690.13</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=13&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>MEHMET ALPER ŞEN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE690.14</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=14&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>TUNA TUĞCU&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE690.15</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=15&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>MEHMET TURAN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE690.16</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=16&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>EMRE UĞUR&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE690.17</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=17&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>DOĞAN ULUS&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE690.18</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=18&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>SUZAN ÜSKÜDARLI&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE690.19</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=19&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>HÜSEYİN BİRKAN YILMAZ&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE690.20</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE690&section=20&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>M.S.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>60&nbsp;</td>
+
+		<td>ARDA YURDAKUL&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE698.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE698&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>SP.TP.SCIENTIFIC RES.METHODS?ICS&nbsp;</td>
+		<td>3&nbsp;</td>
+		<td>6&nbsp;</td>
+
+		<td>ARZUCAN ÖZGÜR TÜRKMEN&nbsp;</td>
+		<td>WWThTh&nbsp;</td>
+		<td>7812&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>03.06.2026&nbsp;</td>
+			<td>2&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>ARZUCAN ÖZGÜR TÜRKMEN&nbsp;</td>
+		<td>FF&nbsp;</td>
+		<td>34&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE699.03</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE699&section=03&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GUIDED RESEARCH IN PhD I&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>BERK GÖKBERK&nbsp;</td>
+		<td>FFFF&nbsp;</td>
+		<td>1234&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2 labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>BERK GÖKBERK&nbsp;</td>
+		<td>MM&nbsp;</td>
+		<td>12&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE699.04</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE699&section=04&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GUIDED RESEARCH IN PhD I&nbsp;</td>
+		<td>4&nbsp;</td>
+		<td>10&nbsp;</td>
+
+		<td>TUNGA GÜNGÖR&nbsp;</td>
+		<td>MMMM&nbsp;</td>
+		<td>5678&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd labps">
+
+		<td>&nbsp;&nbsp;</td>
+
+			<td>&nbsp;</td>
+
+        <td>LAB&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+		<td>&nbsp;&nbsp;</td>
+
+		<td>TUNGA GÜNGÖR&nbsp;</td>
+		<td>WW&nbsp;</td>
+		<td>12&nbsp;</td>
+                <td>&nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+            <td>&nbsp;</td>
+        
+			<td>&nbsp;&nbsp;</td>
+			<td>0&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE700.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE700&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>GRADUATE SEMINAR&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>1&nbsp;</td>
+
+		<td>TUNGA GÜNGÖR&nbsp;</td>
+		<td>T&nbsp;</td>
+		<td>4&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td><span onclick="OpenMap(this)" style="cursor:pointer; text-decoration:underline;">BM AVS</span>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE790.01</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=01&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>LALE AKARUN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE790.02</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=02&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>FATİH ALAGÖZ&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE790.03</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=03&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>ŞEFİK ŞUAYB ARSLAN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE790.04</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=04&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>İNCİ MELİHA BAYTAŞ&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE790.05</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=05&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>CEM ERSOY&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE790.06</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=06&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>BERK GÖKBERK&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE790.07</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=07&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>TUNGA GÜNGÖR&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE790.08</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=08&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>SADIK FİKRET GÜRGEN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE790.09</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=09&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>BAHRİ ATAY ÖZGÖVDE&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE790.10</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=10&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>ARZUCAN ÖZGÜR TÜRKMEN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE790.11</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=11&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>CAN ÖZTURAN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE790.12</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=12&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>CEM SAY&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE790.13</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=13&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>MEHMET ALPER ŞEN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE790.14</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=14&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>TUNA TUĞCU&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE790.15</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=15&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>MEHMET TURAN&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE790.16</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=16&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>EMRE UĞUR&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE790.17</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=17&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>DOĞAN ULUS&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE790.18</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=18&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>SUZAN ÜSKÜDARLI&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd">
+
+		<td><font style='font-size:12px'>CMPE790.19</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=19&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>HÜSEYİN BİRKAN YILMAZ&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+			<tr class="schtd2">
+
+		<td><font style='font-size:12px'>CMPE790.20</font>&nbsp;</td>
+
+			<td><a href="#" onclick='javascript:window.open("/scripts/schedule/coursedescription.asp?course=CMPE790&section=20&term=2025/2026-2","schwin","width=820,height=500,alwaysRaised,resizable=yes,screenX=10,screenY=100,location=no,titlebar=no,toolbar=no,menubar=no,directories=no,status=no,scrollbars=yes")'>Desc.</a></td>
+
+        <td>Ph.D.THESIS&nbsp;</td>
+		<td>0&nbsp;</td>
+		<td>120&nbsp;</td>
+
+		<td>ARDA YURDAKUL&nbsp;</td>
+		<td>&nbsp;</td>
+		<td>&nbsp;</td>
+                <td> &nbsp;</td>
+        <td> &nbsp;</td>
+
+
+        
+		    <td>&nbsp;</td>
+        
+			<td>&nbsp;</td>
+			<td>&nbsp;</td>
+
+	 	<td>&nbsp;</td>
+	 	
+        <td>
+
+        
+          &nbsp;
+        </td>
+
+
+        
+	 	</tr>
+
+</table>
+<br>
+<a name="reqdept"><font size=2><b>(*) : </b>Departments that should choose this section for <u>mass courses</u></font></a>
+<br><br>
+<b><a href="javascript:window.history.go(-1)"> << Back</a></b>
+ <div id="gMap" style="width:600px;height:480px; display:none;">
+     <iframe id="gMapFrame" src="" width="590" height="460" scrolling="no" style="border:none;">
+</iframe>
+ </div>
+</body>
+</html>

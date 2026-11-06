@@ -1,0 +1,65 @@
+
+
+<html>
+<HEAD>
+<title>Schedule</title>
+<meta http-equiv="Content-Type" content="text/html; charset=iso8859-9" />
+<link rel="stylesheet" href="//code.jquery.com/ui/1.11.4/themes/smoothness/jquery-ui.css" />
+<link rel="stylesheet" type="text/css" href="../inc/regstyle.css" />
+<script src="/BUIS/js/jquery-1.10.2.min.js"></script>
+<script src="/BUIS/js/jquery-ui-1.10.3.min.js"></script>
+
+<script type="text/javascript">
+    function OpenMap(tdBbj) {
+        var text = $(tdBbj).text().trim(); // Metnin tamamını al ve boşlukları temizle
+        if (text != "") {
+            var scrollTop = $(document).scrollTop() + 100;
+            
+            // "split(" ")[0]" kaldırıldı. Artık "VB 200" tam gönderiliyor
+            var fullRoom = encodeURIComponent(text); 
+            
+            // Önbellek sorununu çözmek için Math.random eklendi
+            $("#gMapFrame").attr("src", "sch_map.asp?BN=" + fullRoom + "&v=" + Math.random());
+            $("#gMap").dialog({ 
+                modal: true, 
+                minWidth: 630, 
+                minHeight: 510, 
+                height: "auto", 
+                width: "auto", 
+                overflow: "hidden",
+                close: function() {
+                    // Kapatıldığında içeriği temizle ki bir sonraki tıklamada eski veri görünmesin
+                    $("#gMapFrame").attr("src", "");
+                }
+            });
+            $('.ui-dialog').css('top', scrollTop + 'px');
+            window.scrollTo(0, scrollTop - 100);
+        }
+    }
+</script>
+
+	<script Lang="JScript">
+		function showQuota(ab,co,se,te) {
+			window.open('quotasearch.asp?abbr='+ab+'&code='+co+'&section='+se+'&donem='+te, 'myWin', 'resizable,scrollbars,width=500, height=400');
+		}
+	</script>
+
+<style>
+    .schtd2.labps {
+        background-color: #c7d2c8;
+        color:#8e5353;
+        ;
+    }
+     .schtd.labps {
+        background-color: #fffff6;
+        color:#8e5353;
+        ;
+    }
+</style>
+</HEAD>
+<body bgcolor="#FFFFFF" bgproperties="fixed">
+<font class='bodytextdark'><font size='+1'>Course Schedule</font>
+<br>
+<IMG  src='/images/pro_nav_btmline.gif' width='430' height='1'>
+<br>
+

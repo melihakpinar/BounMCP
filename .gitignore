@@ -1,0 +1,18 @@
+# Markdown dosyalari repoya girmez
+*.md
+*.MD
+
+# Arastirma notlari ve raporlar repoya girmez
+research_notes/
+reports/
+
+# SDD scratch
+.superpowers/
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
