@@ -78,6 +78,8 @@ class Conflict(BaseModel):
     b: str
     day: str
     slot: int
+    kind_a: str = Field(description="Meeting type of a in this slot: 'LEC', 'LAB 1', 'PS 2' ...")
+    kind_b: str
 
 
 class FinalClash(BaseModel):
@@ -90,7 +92,11 @@ class FinalClash(BaseModel):
 class ConflictReport(BaseModel):
     term: str
     sections: list[str]
-    conflict_hours: int = Field(description="Number of (day, slot) cells with two or more meetings")
+    conflict_hours: int = Field(
+        description="Number of (day, slot) cells with two or more meetings. Every LAB/PS group of a "
+        "section is counted; a student attends only one group, so check kind_a/kind_b before "
+        "treating a lab clash as unavoidable."
+    )
     conflicts: list[Conflict]
     final_clashes: list[FinalClash]
     ok: bool = Field(description="True when conflict_hours is at most 2 (the usual advisor limit)")
@@ -107,8 +113,8 @@ class ConditionOut(BaseModel):
 class PrereqReport(BaseModel):
     code: str
     found: bool
-    and_groups: list[list[str]] = Field(description="Each inner list must be fully taken; any one list suffices")
-    alternatives: list[list[str]] = Field(description="For each inner list, at least one course must be taken")
+    groups: list[list[str]] = Field(description="For each inner list at least one course must be taken; all lists are required")
+    alternatives: list[list[str]] = Field(description="Same rule as groups, written as 'A OR B' in the registration system")
     corequisites: list[str]
     conditions: ConditionOut | None
     satisfied: bool | None = Field(description="None when no prerequisite data exists for the course")

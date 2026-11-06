@@ -81,6 +81,8 @@ async def test_list_departments_defaults_to_latest_term(client):
 
 @pytest.mark.anyio
 async def test_search_and_details(client):
+    r = await client.call_tool("boun_search_courses", {"query": "cmpe 250"})
+    assert r.structured_content["courses"][0]["code"] == "CMPE250"
     r = await client.call_tool("boun_search_courses", {"query": "data structures", "department": "CMPE"})
     assert r.is_error is not True
     assert r.structured_content["courses"][0]["code"] == "CMPE250"
@@ -121,7 +123,10 @@ async def test_conflicts(client):
     r = await client.call_tool("boun_check_schedule_conflicts", {"sections": ["cmpe 150.02", "CMPE586.01"]})
     sc = r.structured_content
     assert sc["conflict_hours"] == 2 and sc["ok"] is True
-    assert sc["conflicts"][0] == {"a": "CMPE150.02", "b": "CMPE586.01", "day": "W", "slot": 3}
+    assert sc["conflicts"][0] == {"a": "CMPE150.02", "b": "CMPE586.01", "day": "W", "slot": 3, "kind_a": "LAB 1", "kind_b": "LEC"}
+    assert sc["sections"] == ["CMPE150.02", "CMPE586.01"]
+    dup = await client.call_tool("boun_check_schedule_conflicts", {"sections": ["CMPE150.2", "CMPE586.01", "CMPE150.02"]})
+    assert dup.structured_content["sections"] == ["CMPE150.02", "CMPE586.01"] and dup.structured_content["conflict_hours"] == 2
     assert sc["final_clashes"] == [{"a": "CMPE150.02", "b": "CMPE586.01", "date": "2026-12-16", "slot": 2}]
 
     r = await client.call_tool("boun_check_schedule_conflicts", {"sections": ["CMPE59A.10", "CMPE69A.04"]})
@@ -136,10 +141,13 @@ async def test_conflicts(client):
 
 @pytest.mark.anyio
 async def test_prereqs_or_rows(client):
-    r = await client.call_tool("boun_check_prerequisites", {"code": "MATH202", "taken": ["MATH201", "MATH221"]})
+    # MATH202 rows: 'MATH101;MATH131;' and 'MATH201;MATH221;' -> (MATH101 or MATH131) and (MATH201 or MATH221)
+    r = await client.call_tool("boun_check_prerequisites", {"code": "MATH202", "taken": ["MATH101", "MATH221"]})
     assert r.structured_content["satisfied"] is True and r.structured_content["missing"] == []
     r = await client.call_tool("boun_check_prerequisites", {"code": "math 202", "taken": ["math101"]})
-    assert r.structured_content["satisfied"] is False and r.structured_content["missing"] == ["MATH131"]
+    assert r.structured_content["satisfied"] is False and r.structured_content["missing"] == ["MATH201"]
+    r = await client.call_tool("boun_check_prerequisites", {"code": "MATH202", "taken": ["MATH201", "MATH221"]})
+    assert r.structured_content["satisfied"] is False and r.structured_content["missing"] == ["MATH101"]
     r = await client.call_tool("boun_check_prerequisites", {"code": "PHYS201", "taken": ["PHYS121"]})
     assert r.structured_content["satisfied"] is True
     r = await client.call_tool("boun_check_prerequisites", {"code": "CMPE492", "taken": []})

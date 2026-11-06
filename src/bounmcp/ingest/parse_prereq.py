@@ -1,8 +1,10 @@
 """Parse /scripts/prerequisitecheck.asp.
 
-Semantics follow the registration SPA's own parser (the only authoritative source):
+Semantics (verified against live rows, see below):
 - A ``Course | Prerequisite`` table inside the FIRST cell of the outer layout table lists
-  ``;``-separated groups, one per row. Each row is an AND-set; rows are alternatives (OR).
+  ``;``-separated groups, one per row. Within a row any one course suffices (OR); every row
+  must be satisfied (AND). Live evidence: CMPE250 -> ``CMPE160;CMPE210;IE201;`` (three
+  interchangeable OOP courses), MATH202 -> ``MATH101;MATH131;`` and ``MATH201;MATH221;``.
 - The same table inside a LATER cell lists explicit ``A OR B`` alternatives.
 - A table whose header contains ``GPA Limit`` carries the six-column condition row.
 - A ``Course | Corequisite Course`` table lists corequisites.
@@ -60,7 +62,7 @@ def _yes(cell: str) -> bool:
 
 
 def parse_prerequisites(text: str, *, code: str) -> Prerequisites:
-    and_groups: list[list[str]] = []
+    groups: list[list[str]] = []
     alternatives: list[list[str]] = []
     corequisites: list[str] = []
     conditions: PrereqCondition | None = None
@@ -93,17 +95,17 @@ def parse_prerequisites(text: str, *, code: str) -> Prerequisites:
                 for r in data_rows:
                     group = _codes(r[1], ";")
                     if group:
-                        and_groups.append(group)
+                        groups.append(group)
             else:
                 for r in data_rows:
                     alt = [normalize_code(p) for p in re.split(r"\s+OR\s+", r[1]) if p.strip()]
                     if alt:
                         alternatives.append(alt)
 
-    found = bool(and_groups or alternatives or corequisites or conditions is not None)
+    found = bool(groups or alternatives or corequisites or conditions is not None)
     return Prerequisites(
         code=normalize_code(code),
-        and_groups=and_groups,
+        groups=groups,
         alternatives=alternatives,
         conditions=conditions,
         corequisites=corequisites,

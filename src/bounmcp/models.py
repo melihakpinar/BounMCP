@@ -85,8 +85,16 @@ class PrereqCondition(BaseModel):
 
 
 class Prerequisites(BaseModel):
+    """Registration-system prerequisite rules.
+
+    ``groups``: one entry per table row; a row like ``MATH101;MATH131;`` means any ONE of the
+    listed courses satisfies that row, and EVERY row must be satisfied (verified live on
+    CMPE250 = ``CMPE160;CMPE210;IE201;`` and MATH202 = two rows).
+    ``alternatives``: rows written as ``A OR B`` in the right-hand table; same any-one rule.
+    """
+
     code: str
-    and_groups: list[list[str]]
+    groups: list[list[str]]
     alternatives: list[list[str]]
     conditions: PrereqCondition | None
     corequisites: list[str]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import unicodedata
 from importlib import resources
@@ -101,11 +102,11 @@ def insert_quota(conn: sqlite3.Connection, q: Quota, scraped_at: str) -> None:
 def replace_prerequisites(conn: sqlite3.Connection, p: Prerequisites) -> None:
     with conn:
         conn.execute(
-            """INSERT OR REPLACE INTO prerequisite(code, and_groups_json, alternatives_json,
+            """INSERT OR REPLACE INTO prerequisite(code, groups_json, alternatives_json,
                                                    conditions_json, coreqs_json, found)
                VALUES (?,?,?,?,?,?)""",
             (
-                p.code, json.dumps(p.and_groups), json.dumps(p.alternatives),
+                p.code, json.dumps(p.groups), json.dumps(p.alternatives),
                 json.dumps(p.conditions.model_dump()) if p.conditions else None,
                 json.dumps(p.corequisites), int(p.found),
             ),
@@ -150,9 +151,16 @@ def _fts_query(q: str) -> str:
     return " ".join(f'"{t}"*' for t in tokens)
 
 
+_CODE_LIKE = re.compile(r"^[A-Z]{2,4}\s*[A-Z0-9]{2,3}$")
+
+
 def search_sections(
     conn: sqlite3.Connection, q: str, term: str, kisaadi: str | None, limit: int
 ) -> list[dict[str, Any]]:
+    compact = re.sub(r"\s+", "", q).upper()
+    if _CODE_LIKE.match(q.strip().upper()):
+        # 'cmpe 250' / 'CMPE 25' -> prefix match on the single code token
+        q = compact
     match = _fts_query(q)
     if not match:
         return []
@@ -201,7 +209,7 @@ def get_prerequisites(conn: sqlite3.Connection, code: str) -> dict[str, Any] | N
         return None
     return {
         "code": row["code"],
-        "and_groups": json.loads(row["and_groups_json"]),
+        "groups": json.loads(row["groups_json"]),
         "alternatives": json.loads(row["alternatives_json"]),
         "conditions": json.loads(row["conditions_json"]) if row["conditions_json"] else None,
         "corequisites": json.loads(row["coreqs_json"]),
@@ -234,7 +242,7 @@ def get_quota(
 
 def offering_history(conn: sqlite3.Connection, code: str) -> list[dict[str, Any]]:
     rows = conn.execute(
-        """SELECT s.term, COUNT(*) AS sections, GROUP_CONCAT(DISTINCT s.instructor) AS instructors
+        """SELECT s.term, COUNT(*) AS sections, json_group_array(DISTINCT s.instructor) AS instructors
            FROM section s JOIN term t ON t.term = s.term
            WHERE s.code = ? GROUP BY s.term ORDER BY t.year, t.season""",
         (code,),
@@ -243,7 +251,7 @@ def offering_history(conn: sqlite3.Connection, code: str) -> list[dict[str, Any]
         {
             "term": r["term"],
             "sections": r["sections"],
-            "instructors": sorted(set((r["instructors"] or "").split(","))) if r["instructors"] else [],
+            "instructors": sorted(set(json.loads(r["instructors"]))),
         }
         for r in rows
     ]

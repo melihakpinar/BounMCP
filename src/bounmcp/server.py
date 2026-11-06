@@ -47,7 +47,7 @@ from bounmcp.tools_models import (
 logger = logging.getLogger(__name__)
 
 DB_PATH = os.environ.get("BOUNMCP_DB", "data/boun.sqlite")
-_SECTION_REF = re.compile(r"^(?P<code>[A-Z0-9]+)\.(?P<sec>\d{2})$")
+_SECTION_REF = re.compile(r"^(?P<code>[A-Z0-9]+)\.(?P<sec>\d{1,2})$")
 
 
 @dataclass
@@ -125,8 +125,8 @@ def _unknown_course(code: str, term: str) -> ToolError:
 def _parse_section_ref(ref: str) -> tuple[str, str]:
     m = _SECTION_REF.match(normalize_code(ref))
     if m is None:
-        raise ToolError(f"Section reference {ref!r} must look like 'CMPE250.01' (code, dot, two-digit section).")
-    return m.group("code"), m.group("sec")
+        raise ToolError(f"Section reference {ref!r} must look like 'CMPE250.01' (code, dot, section number).")
+    return m.group("code"), m.group("sec").zfill(2)
 
 
 # ------------------------------------------------------------------ tools
@@ -192,12 +192,16 @@ async def boun_check_schedule_conflicts(
     sections: Annotated[list[str], Field(min_length=2, max_length=12, description="Section references like ['CMPE250.01', 'MATH201.02']")],
     term: Annotated[str | None, Field(description="Term like '2026/2027-1'; defaults to the latest ingested term")] = None,
 ) -> ConflictReport:
-    """Count weekly time-slot overlaps (lectures, labs and problem sessions included) and final exam
-    clashes between the given sections. Advisors normally allow at most 2 conflicting hours."""
+    """Count weekly time-slot overlaps and final exam clashes between the given sections.
+    Lectures and every LAB / PS group are included (a student attends one group, so a clash
+    marked 'LAB 2' may be avoidable by choosing another group). Advisors normally allow at
+    most 2 conflicting hours."""
     conn = _conn(ctx)
     term = _resolve_term(conn, term)
-    refs = [_parse_section_ref(r) for r in sections]
-    cells: dict[tuple[str, int], list[str]] = defaultdict(list)
+    refs = list(dict.fromkeys(_parse_section_ref(r) for r in sections))
+    if len(refs) < 2:
+        raise ToolError("Give at least two distinct section references, e.g. ['CMPE250.01', 'MATH201.02'].")
+    cells: dict[tuple[str, int], list[tuple[str, str]]] = defaultdict(list)
     finals: dict[tuple[str, int], list[str]] = defaultdict(list)
     labels: list[str] = []
     for code, sec in refs:
@@ -210,17 +214,23 @@ async def boun_check_schedule_conflicts(
         s = rows[0]
         label = f"{code}.{sec}"
         labels.append(label)
-        for cell in {(m["day"], m["slot"]) for m in s["meetings"]}:
-            cells[cell].append(label)
+        seen_cells: set[tuple[str, int]] = set()
+        for m in s["meetings"]:
+            cell = (m["day"], m["slot"])
+            if cell in seen_cells:
+                continue
+            seen_cells.add(cell)
+            kind = m["kind"] if m["kind"] == "LEC" else f"{m['kind']} {m['idx']}"
+            cells[cell].append((label, kind))
         if s["exam_date"] and s["exam_slot"]:
             finals[(s["exam_date"], s["exam_slot"])].append(label)
 
     conflicts = [
-        Conflict(a=a, b=b, day=day, slot=slot)
+        Conflict(a=a, b=b, day=day, slot=slot, kind_a=ka, kind_b=kb)
         for (day, slot), who in sorted(cells.items(), key=lambda kv: (kv[0][0], kv[0][1]))
         if len(who) > 1
-        for i, a in enumerate(who)
-        for b in who[i + 1 :]
+        for i, (a, ka) in enumerate(who)
+        for (b, kb) in who[i + 1 :]
     ]
     clashes = [
         FinalClash(a=a, b=b, date=date, slot=slot)
@@ -247,7 +257,8 @@ async def boun_check_prerequisites(
     taken: Annotated[list[str], Field(description="Courses the student has passed, e.g. ['MATH101', 'MATH131']")] = [],
 ) -> PrereqReport:
     """Explain a course's prerequisite rules from the registration system and, given the courses
-    already taken, say whether they are met and what is missing."""
+    already taken, say whether they are met. Each row in `groups`/`alternatives` is satisfied by
+    any one of its courses; all rows must be satisfied."""
     conn = _conn(ctx)
     code = normalize_code(code)
     p = db.get_prerequisites(conn, code)
@@ -260,22 +271,16 @@ async def boun_check_prerequisites(
     conditions = ConditionOut(**p["conditions"]) if p["conditions"] else None
     if not p["found"]:
         return PrereqReport(
-            code=code, found=False, and_groups=[], alternatives=[], corequisites=[], conditions=None,
+            code=code, found=False, groups=[], alternatives=[], corequisites=[], conditions=None,
             satisfied=None, missing=[],
             note="The registration system has no prerequisites recorded for this course. "
                  "This does not mean the course does not exist; check the department catalog for advisory prerequisites.",
         )
-    groups_ok = True
     missing: list[str] = []
-    if p["and_groups"]:
-        groups_ok = any(all(c in have for c in row) for row in p["and_groups"])
-        if not groups_ok:
-            closest = min(p["and_groups"], key=lambda row: len([c for c in row if c not in have]))
-            missing.extend(c for c in closest if c not in have)
-    alts_ok = all(any(c in have for c in alt) for alt in p["alternatives"])
-    if not alts_ok:
-        missing.extend(alt[0] for alt in p["alternatives"] if not any(c in have for c in alt))
-    satisfied = groups_ok and alts_ok
+    for row in p["groups"] + p["alternatives"]:
+        if not any(c in have for c in row):
+            missing.append(row[0])          # name the first option of each unmet row
+    satisfied = not missing
     notes = []
     if conditions:
         if conditions.gpa_limit:
@@ -288,7 +293,7 @@ async def boun_check_prerequisites(
             notes.append("instructor consent involved")
     note = "; ".join(notes) if notes else ("prerequisites satisfied" if satisfied else "prerequisites not satisfied")
     return PrereqReport(
-        code=code, found=True, and_groups=p["and_groups"], alternatives=p["alternatives"],
+        code=code, found=True, groups=p["groups"], alternatives=p["alternatives"],
         corequisites=p["corequisites"], conditions=conditions, satisfied=satisfied, missing=missing, note=note,
     )
 

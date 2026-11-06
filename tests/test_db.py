@@ -51,6 +51,8 @@ def test_roundtrip_sections_and_search(conn):
     assert any(h["code"] == "CMPE101" for h in hits)
     hits = search_sections(conn, "data struct", TERM, "CMPE", 10)
     assert hits and hits[0]["code"] == "CMPE250"
+    assert [h["code"] for h in search_sections(conn, "cmpe 250", TERM, None, 10)] == ["CMPE250"]
+    assert search_sections(conn, "CMPE 250", TERM, None, 10)[0]["section"] == "01"
     hits = search_sections(conn, "cmpe25", TERM, None, 10)
     assert {h["code"] for h in hits} >= {"CMPE250"}
     det = get_sections(conn, "CMPE101", TERM)
@@ -97,7 +99,7 @@ def test_quota_and_prereq_roundtrip(conn):
 
     replace_prerequisites(conn, parse_prerequisites(fixture_text("prereq_math202.html"), code="MATH202"))
     p = get_prerequisites(conn, "MATH202")
-    assert p["and_groups"] == [["MATH101", "MATH131"], ["MATH201", "MATH221"]] and p["found"] is True
+    assert p["groups"] == [["MATH101", "MATH131"], ["MATH201", "MATH221"]] and p["found"] is True
     replace_prerequisites(conn, parse_prerequisites(fixture_text("prereq_cmpe492.html"), code="CMPE492"))
     assert get_prerequisites(conn, "CMPE492")["found"] is False
     assert get_prerequisites(conn, "NOPE101") is None

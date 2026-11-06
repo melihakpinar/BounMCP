@@ -127,3 +127,48 @@ def test_catalog_ingest_passes_bolum_kod(tmp_path):
     conn = connect(":memory:")
     assert run_catalog_ingest(_client(tmp_path, handler), conn, 60, log=lambda m: None) == 0
     assert seen == [{"page": "1", "pageSize": "100", "bolumKod": "60"}]
+
+
+def test_duplicate_kisaadi_pages_are_merged(tmp_path):
+    """TRM appears three times in ectsdepsel with different bolum names; sections of all pages must survive."""
+    def handler(req):
+        if "ectsdepsel" in req.url.path:
+            return httpx.Response(200, content=fixture_bytes("ectsdepsel.html"))
+        if "sch.asp" in req.url.path and req.url.params.get("kisaadi") == "TRM":
+            if req.url.params.get("bolum") == "TOURISM MANAGEMENT":
+                return httpx.Response(200, content=fixture_bytes("sch_cmpe.html"))
+            if req.url.params.get("bolum") == "SUSTAINABLE TOURISM MANAGEMENT":
+                return httpx.Response(200, content=fixture_bytes("sch_cmpe_2025_2.html").replace(b"2025/2026-2", b"2026/2027-1"))
+        return httpx.Response(200, content=fixture_bytes("sch_cmpe_nobolum.html"))
+
+    conn = connect(":memory:")
+    stats = run_schedule_ingest(_client(tmp_path, handler), conn, TERM, {"TRM"}, with_quotas=False, with_prereqs=False, log=lambda m: None)
+    codes = {r[0] for r in conn.execute("select code||'.'||section from section where kisaadi='TRM'")}
+    assert len(codes) == stats.sections
+    assert len(codes) > 98                       # both pages contributed, not just the last one
+    assert "CMPE101.01" in codes
+
+
+def test_one_broken_department_does_not_abort_run(tmp_path):
+    def handler(req):
+        if "ectsdepsel" in req.url.path:
+            return httpx.Response(200, content=fixture_bytes("ectsdepsel.html"))
+        if "sch.asp" in req.url.path:
+            if req.url.params.get("kisaadi") == "EE":
+                return httpx.Response(200, content=b"<html>Semester   :</td><td>2026/2027-1</td><tr class='schtitle'><td>Garbage</td></tr></html>")
+            if req.url.params.get("kisaadi") == "CMPE":
+                return httpx.Response(200, content=fixture_bytes("sch_cmpe.html"))
+        if "quotasearch" in req.url.path:
+            return httpx.Response(404)
+        return httpx.Response(200, content=fixture_bytes("sch_cmpe_nobolum.html"))
+
+    conn = connect(":memory:")
+    stats = run_schedule_ingest(_client(tmp_path, handler), conn, TERM, {"EE", "CMPE"}, with_quotas=True, with_prereqs=False, log=lambda m: None)
+    assert stats.sections == 98 and stats.errors >= 1 and stats.quotas == 0
+
+
+def test_snapshot_names_are_deterministic(tmp_path):
+    conn = connect(":memory:")
+    run_schedule_ingest(_client(tmp_path, _schedule_handler), conn, TERM, {"CMPE"}, with_quotas=False, with_prereqs=False, log=lambda m: None)
+    names = sorted(p.name for p in (tmp_path / "2026-2027-1").glob("sch_CMPE_*.html"))
+    assert names == ["sch_CMPE_computer-engineering.html"]

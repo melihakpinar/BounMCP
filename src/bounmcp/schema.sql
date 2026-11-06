@@ -58,7 +58,7 @@ CREATE INDEX IF NOT EXISTS quota_key_idx ON quota_snapshot (term, code, section,
 
 CREATE TABLE IF NOT EXISTS prerequisite (
     code              TEXT PRIMARY KEY,
-    and_groups_json   TEXT NOT NULL,
+    groups_json   TEXT NOT NULL,
     alternatives_json TEXT NOT NULL,
     conditions_json   TEXT,
     coreqs_json       TEXT NOT NULL,
