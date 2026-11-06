@@ -1,0 +1,384 @@
+"""BounMCP: MCP server exposing the ingested Boğaziçi course data as read-only tools."""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import sqlite3
+import sys
+from collections import defaultdict
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import Annotated
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
+from pydantic import Field
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse
+
+from bounmcp import db
+from bounmcp.models import normalize_code
+from bounmcp.tools_models import (
+    CatalogInfo,
+    ConditionOut,
+    Conflict,
+    ConflictReport,
+    CourseDetails,
+    CourseHit,
+    DepartmentItem,
+    DepartmentList,
+    FinalClash,
+    MeetingOut,
+    OfferingHistory,
+    PrereqReport,
+    QuotaReport,
+    QuotaRowOut,
+    SearchResult,
+    SectionDetail,
+    TermOffering,
+)
+
+logger = logging.getLogger(__name__)
+
+DB_PATH = os.environ.get("BOUNMCP_DB", "data/boun.sqlite")
+_SECTION_REF = re.compile(r"^(?P<code>[A-Z0-9]+)\.(?P<sec>\d{2})$")
+
+
+@dataclass
+class AppState:
+    conn: sqlite3.Connection
+
+
+@asynccontextmanager
+async def app_lifespan(server: MCPServer) -> AsyncIterator[AppState]:
+    conn = db.connect(DB_PATH)
+    try:
+        yield AppState(conn=conn)
+    finally:
+        conn.close()
+
+
+mcp = MCPServer(
+    "bounmcp",
+    instructions=(
+        "Boğaziçi University course data: departments, sections with weekly meeting slots and rooms, "
+        "final exam dates, quotas, prerequisites and offering history. Course codes are department "
+        "prefix plus number with no space (CMPE250, EE212); sections are CODE.SEC (CMPE250.01). "
+        "Lecture slot n runs (8+n):00-(8+n):50. Typical flow: boun_search_courses -> "
+        "boun_get_course_details -> boun_check_schedule_conflicts / boun_check_prerequisites."
+    ),
+    lifespan=app_lifespan,
+)
+
+READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False, idempotent_hint=True)
+
+
+def _conn(ctx: Context[AppState]) -> sqlite3.Connection:
+    return ctx.request_context.lifespan_context.conn
+
+
+def _resolve_term(conn: sqlite3.Connection, term: str | None) -> str:
+    if term:
+        return term
+    latest = db.latest_term(conn)
+    if latest is None:
+        raise ToolError("The database holds no terms yet. Run `bounmcp-ingest schedule --term ...` first.")
+    return latest
+
+
+def _slot_time(slot: int) -> tuple[str, str]:
+    return f"{8 + slot:02d}:00", f"{8 + slot:02d}:50"
+
+
+def _meeting_out(m: dict) -> MeetingOut:
+    start, end = _slot_time(m["slot"])
+    return MeetingOut(kind=m["kind"], day=m["day"], slot=m["slot"], start=start, end=end, room=m["room"])
+
+
+def _section_detail(s: dict) -> SectionDetail:
+    return SectionDetail(
+        section=s["section"],
+        instructor=s["instructor"],
+        credits=s["credits"],
+        ects=s["ects"],
+        meetings=[_meeting_out(m) for m in s["meetings"]],
+        exam_date=s["exam_date"],
+        exam_slot=s["exam_slot"],
+        required_for=s["required_for"],
+        warnings=s["warnings"],
+    )
+
+
+def _unknown_course(code: str, term: str) -> ToolError:
+    return ToolError(
+        f"No sections of {code!r} in term {term}. Use boun_search_courses to find the right code, "
+        "or pass another term."
+    )
+
+
+def _parse_section_ref(ref: str) -> tuple[str, str]:
+    m = _SECTION_REF.match(normalize_code(ref))
+    if m is None:
+        raise ToolError(f"Section reference {ref!r} must look like 'CMPE250.01' (code, dot, two-digit section).")
+    return m.group("code"), m.group("sec")
+
+
+# ------------------------------------------------------------------ tools
+
+
+@mcp.tool(title="List departments", annotations=READ_ONLY)
+async def boun_list_departments(
+    ctx: Context[AppState],
+    term: Annotated[str | None, Field(description="Term like '2026/2027-1'; defaults to the latest ingested term")] = None,
+) -> DepartmentList:
+    """List department codes (kisaadi) and names that offer courses in a term."""
+    conn = _conn(ctx)
+    term = _resolve_term(conn, term)
+    rows = db.list_departments(conn, term)
+    return DepartmentList(term=term, count=len(rows), departments=[DepartmentItem(**r) for r in rows])
+
+
+@mcp.tool(title="Search courses", annotations=READ_ONLY)
+async def boun_search_courses(
+    ctx: Context[AppState],
+    query: Annotated[str, Field(description="Words from the course code, name or instructor, e.g. 'data structures', 'cmpe25', 'özgür'")],
+    term: Annotated[str | None, Field(description="Term like '2026/2027-1'; defaults to the latest ingested term")] = None,
+    department: Annotated[str | None, Field(description="Restrict to a department code such as 'CMPE'")] = None,
+    limit: Annotated[int, Field(ge=1, le=50, description="Maximum sections to return")] = 10,
+) -> SearchResult:
+    """Full-text search over offered sections (Turkish-insensitive). Returns one row per section;
+    call boun_get_course_details for meeting times."""
+    conn = _conn(ctx)
+    term = _resolve_term(conn, term)
+    dept = department.strip().upper() if department else None
+    hits = db.search_sections(conn, query, term, dept, limit)
+    return SearchResult(term=term, total=len(hits), courses=[CourseHit(**h) for h in hits])
+
+
+@mcp.tool(title="Get course details", annotations=READ_ONLY)
+async def boun_get_course_details(
+    ctx: Context[AppState],
+    code: Annotated[str, Field(description="Course code, e.g. 'CMPE250' (spaces and case are ignored)")],
+    term: Annotated[str | None, Field(description="Term like '2026/2027-1'; defaults to the latest ingested term")] = None,
+) -> CourseDetails:
+    """All sections of a course in a term with instructors, weekly meetings (day, slot, time, room),
+    final exam date/slot, plus catalog info (Turkish name, ECTS, weekly hour split) when known."""
+    conn = _conn(ctx)
+    term = _resolve_term(conn, term)
+    code = normalize_code(code)
+    sections = db.get_sections(conn, code, term)
+    catalog = db.get_catalog_course(conn, code)
+    if not sections and catalog is None:
+        raise _unknown_course(code, term)
+    name = sections[0]["name"] if sections else catalog["name"]
+    return CourseDetails(
+        code=code,
+        name=name,
+        term=term,
+        catalog=CatalogInfo(**{k: v for k, v in catalog.items() if k != "code"}) if catalog else None,
+        sections=[_section_detail(s) for s in sections],
+    )
+
+
+@mcp.tool(title="Check schedule conflicts", annotations=READ_ONLY)
+async def boun_check_schedule_conflicts(
+    ctx: Context[AppState],
+    sections: Annotated[list[str], Field(min_length=2, max_length=12, description="Section references like ['CMPE250.01', 'MATH201.02']")],
+    term: Annotated[str | None, Field(description="Term like '2026/2027-1'; defaults to the latest ingested term")] = None,
+) -> ConflictReport:
+    """Count weekly time-slot overlaps (lectures, labs and problem sessions included) and final exam
+    clashes between the given sections. Advisors normally allow at most 2 conflicting hours."""
+    conn = _conn(ctx)
+    term = _resolve_term(conn, term)
+    refs = [_parse_section_ref(r) for r in sections]
+    cells: dict[tuple[str, int], list[str]] = defaultdict(list)
+    finals: dict[tuple[str, int], list[str]] = defaultdict(list)
+    labels: list[str] = []
+    for code, sec in refs:
+        rows = [s for s in db.get_sections(conn, code, term) if s["section"] == sec]
+        if not rows:
+            raise ToolError(
+                f"Section {code}.{sec} not found in term {term}. Check the code with boun_search_courses "
+                "and the section number with boun_get_course_details."
+            )
+        s = rows[0]
+        label = f"{code}.{sec}"
+        labels.append(label)
+        for cell in {(m["day"], m["slot"]) for m in s["meetings"]}:
+            cells[cell].append(label)
+        if s["exam_date"] and s["exam_slot"]:
+            finals[(s["exam_date"], s["exam_slot"])].append(label)
+
+    conflicts = [
+        Conflict(a=a, b=b, day=day, slot=slot)
+        for (day, slot), who in sorted(cells.items(), key=lambda kv: (kv[0][0], kv[0][1]))
+        if len(who) > 1
+        for i, a in enumerate(who)
+        for b in who[i + 1 :]
+    ]
+    clashes = [
+        FinalClash(a=a, b=b, date=date, slot=slot)
+        for (date, slot), who in sorted(finals.items())
+        if len(who) > 1
+        for i, a in enumerate(who)
+        for b in who[i + 1 :]
+    ]
+    conflict_hours = sum(1 for who in cells.values() if len(who) > 1)
+    return ConflictReport(
+        term=term,
+        sections=labels,
+        conflict_hours=conflict_hours,
+        conflicts=conflicts,
+        final_clashes=clashes,
+        ok=conflict_hours <= 2,
+    )
+
+
+@mcp.tool(title="Check prerequisites", annotations=READ_ONLY)
+async def boun_check_prerequisites(
+    ctx: Context[AppState],
+    code: Annotated[str, Field(description="Course code, e.g. 'MATH202'")],
+    taken: Annotated[list[str], Field(description="Courses the student has passed, e.g. ['MATH101', 'MATH131']")] = [],
+) -> PrereqReport:
+    """Explain a course's prerequisite rules from the registration system and, given the courses
+    already taken, say whether they are met and what is missing."""
+    conn = _conn(ctx)
+    code = normalize_code(code)
+    p = db.get_prerequisites(conn, code)
+    if p is None:
+        known = db.get_catalog_course(conn, code) or db.offering_history(conn, code)
+        if not known:
+            raise ToolError(f"Unknown course {code!r}. Use boun_search_courses to find the right code.")
+        raise ToolError(f"Prerequisite data for {code} has not been ingested yet (run bounmcp-ingest with --prereqs).")
+    have = {normalize_code(t) for t in taken}
+    conditions = ConditionOut(**p["conditions"]) if p["conditions"] else None
+    if not p["found"]:
+        return PrereqReport(
+            code=code, found=False, and_groups=[], alternatives=[], corequisites=[], conditions=None,
+            satisfied=None, missing=[],
+            note="The registration system has no prerequisites recorded for this course. "
+                 "This does not mean the course does not exist; check the department catalog for advisory prerequisites.",
+        )
+    groups_ok = True
+    missing: list[str] = []
+    if p["and_groups"]:
+        groups_ok = any(all(c in have for c in row) for row in p["and_groups"])
+        if not groups_ok:
+            closest = min(p["and_groups"], key=lambda row: len([c for c in row if c not in have]))
+            missing.extend(c for c in closest if c not in have)
+    alts_ok = all(any(c in have for c in alt) for alt in p["alternatives"])
+    if not alts_ok:
+        missing.extend(alt[0] for alt in p["alternatives"] if not any(c in have for c in alt))
+    satisfied = groups_ok and alts_ok
+    notes = []
+    if conditions:
+        if conditions.gpa_limit:
+            notes.append(f"GPA must be at least {conditions.gpa_limit}")
+        if conditions.senior:
+            notes.append("senior standing required")
+        if conditions.junior:
+            notes.append("junior standing required")
+        if conditions.consent_and or conditions.consent_or:
+            notes.append("instructor consent involved")
+    note = "; ".join(notes) if notes else ("prerequisites satisfied" if satisfied else "prerequisites not satisfied")
+    return PrereqReport(
+        code=code, found=True, and_groups=p["and_groups"], alternatives=p["alternatives"],
+        corequisites=p["corequisites"], conditions=conditions, satisfied=satisfied, missing=missing, note=note,
+    )
+
+
+@mcp.tool(title="Get course quota", annotations=READ_ONLY)
+async def boun_get_course_quota(
+    ctx: Context[AppState],
+    code: Annotated[str, Field(description="Course code, e.g. 'CMPE150'")],
+    section: Annotated[str, Field(description="Two-digit section, default '01'")] = "01",
+    term: Annotated[str | None, Field(description="Term like '2026/2027-1'; defaults to the latest ingested term")] = None,
+) -> QuotaReport:
+    """Classroom capacity, departmental quotas, 'open only for' restrictions and whether instructor
+    consent is required, from the most recent quota snapshot."""
+    conn = _conn(ctx)
+    term = _resolve_term(conn, term)
+    code = normalize_code(code)
+    section = section.strip().zfill(2)
+    q = db.get_quota(conn, code, section, term)
+    if q is None or not q["found"]:
+        raise ToolError(
+            f"No quota snapshot for {code}.{section} in {term}. Verify the section with "
+            "boun_get_course_details; quotas are ingested with `bounmcp-ingest schedule --quotas`."
+        )
+    rows = [QuotaRowOut(**r) for r in q["rows"]]
+    return QuotaReport(
+        code=code, section=section, term=term, capacity=q["capacity"],
+        open_only_for=q["open_only_for"], not_open_for=q["not_open_for"], rows=rows,
+        consent_required=any(r.quota == "Consent Of Instructor" for r in rows),
+        scraped_at=q["scraped_at"],
+    )
+
+
+def _pattern(terms: list[str]) -> str:
+    if not terms:
+        return "unknown"
+    seasons = {int(t.split("-")[1]) for t in terms}
+    regular = seasons - {3}
+    if regular == {1, 2}:
+        return "every term"
+    if regular == {1}:
+        return "fall only"
+    if regular == {2}:
+        return "spring only"
+    return "irregular"
+
+
+@mcp.tool(title="Get course offering history", annotations=READ_ONLY)
+async def boun_get_course_offering_history(
+    ctx: Context[AppState],
+    code: Annotated[str, Field(description="Course code, e.g. 'CMPE250'")],
+) -> OfferingHistory:
+    """Which terms a course was offered in, how many sections and which instructors, with a simple
+    'fall only' / 'spring only' / 'every term' pattern over the ingested terms."""
+    conn = _conn(ctx)
+    code = normalize_code(code)
+    hist = db.offering_history(conn, code)
+    if not hist:
+        raise ToolError(f"No offerings of {code!r} in any ingested term. Use boun_search_courses to find the right code.")
+    return OfferingHistory(
+        code=code,
+        terms=[TermOffering(**h) for h in hist],
+        pattern=_pattern([h["term"] for h in hist]),
+    )
+
+
+@mcp.custom_route("/health", methods=["GET"])
+async def health(request: Request) -> PlainTextResponse:
+    return PlainTextResponse("ok")
+
+
+# ------------------------------------------------------------------ entry points
+
+
+def main() -> None:
+    logging.basicConfig(stream=sys.stderr, level=logging.INFO)
+    mcp.run(transport="stdio")
+
+
+_allowed_hosts = [h for h in os.environ.get("BOUNMCP_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
+app = mcp.streamable_http_app(
+    transport_security=TransportSecuritySettings(
+        allowed_hosts=_allowed_hosts + [f"{h}:*" for h in _allowed_hosts],
+        allowed_origins=[],
+    )
+)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "http":
+        logging.basicConfig(level=logging.INFO)
+        mcp.run(transport="streamable-http", host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
+    else:
+        main()
