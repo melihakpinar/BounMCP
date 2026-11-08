@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import json
-import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -28,7 +27,6 @@ UA = "BounMCP/0.1 (CMPE492 graduation project)"
 ASP_ENCODING = "windows-1254"
 
 _BLOCK_MARKERS = ("<title>Alert</title>", "You could not pass the reCAPTCHA check")
-_COURSE_CODE = re.compile(r"^([A-Z]{2,4})([A-Z0-9]{3})$")
 
 
 class Blocked(Exception):
@@ -39,16 +37,8 @@ class Transient(Exception):
     """Network error or 5xx; safe to retry."""
 
 
-def split_course_code(code: str) -> tuple[str, str]:
-    """'CMPE362' -> ('CMPE', '362'); 'SWE59B' -> ('SWE', '59B')."""
-    m = _COURSE_CODE.match(code)
-    if m is None:
-        raise ValueError(f"not a course code: {code!r}")
-    return m.group(1), m.group(2)
-
-
-def sch_params(term: str, kisaadi: str, bolum: str) -> dict[str, str]:
-    return {"donem": term, "kisaadi": kisaadi, "bolum": bolum}
+def sch_params(term: str, short_name: str, bolum: str) -> dict[str, str]:
+    return {"donem": term, "kisaadi": short_name, "bolum": bolum}
 
 
 def quota_params(abbr: str, code: str, section: str, term: str) -> dict[str, str]:

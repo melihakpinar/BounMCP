@@ -13,9 +13,23 @@ MeetingKind = Literal["LEC", "PS", "LAB"]
 QuotaValue = int | Literal["Unlimited", "Consent Of Instructor"]
 
 
+# Canonical course-code shape. Every other code regex in the package is built from these two parts.
+CODE_PREFIX = r"[A-Z]{2,4}"  # department part: 'EE', 'CMPE'
+CODE_NUMBER = r"[A-Z0-9]{3}"  # course part: '250', '59B'
+COURSE_CODE = re.compile(rf"^(?P<prefix>{CODE_PREFIX})(?P<number>{CODE_NUMBER})$")
+
+
 def normalize_code(raw: str) -> str:
     """'EE  212' -> 'EE212', 'cmpe 250' -> 'CMPE250'."""
     return re.sub(r"\s+", "", raw).upper()
+
+
+def split_course_code(code: str) -> tuple[str, str]:
+    """'CMPE362' -> ('CMPE', '362'); 'SWE59B' -> ('SWE', '59B')."""
+    m = COURSE_CODE.match(code)
+    if m is None:
+        raise ValueError(f"not a course code: {code!r}")
+    return m.group("prefix"), m.group("number")
 
 
 def parse_decimal(s: str | None) -> float | None:
@@ -38,7 +52,7 @@ class Meeting(BaseModel):
 
 class Section(BaseModel):
     term: str
-    kisaadi: str
+    short_name: str
     code: str
     section: str
     name: str
@@ -54,7 +68,7 @@ class Section(BaseModel):
 
 
 class Department(BaseModel):
-    kisaadi: str
+    short_name: str
     name: str
 
 

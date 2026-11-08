@@ -22,6 +22,8 @@ import re
 
 from selectolax.lexbor import LexborHTMLParser
 
+from bounmcp.ingest.text import cell_text
+
 from bounmcp.models import PrereqCondition, Prerequisites, normalize_code
 
 _INNER_TABLE = re.compile(r"<table\s+border=1[^>]*>.*?</table>", re.S | re.I)
@@ -32,10 +34,7 @@ def _rows(table_html: str) -> list[list[str]]:
     tree = LexborHTMLParser(table_html)
     out: list[list[str]] = []
     for tr in tree.css("tr"):
-        cells = [
-            re.sub(r"\s+", " ", td.text(separator=" ", strip=True).replace("\xa0", " ")).strip()
-            for td in tr.css("td")
-        ]
+        cells = [cell_text(td) for td in tr.css("td")]
         if cells:
             out.append(cells)
     return out

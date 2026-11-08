@@ -24,7 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("schedule", help="sections, meetings and optionally quotas/prerequisites for one term")
     s.add_argument("--term", required=True, help="e.g. 2026/2027-1")
-    s.add_argument("--depts", help="comma-separated kisaadi filter, e.g. CMPE,EE")
+    s.add_argument("--depts", help="comma-separated short_name filter, e.g. CMPE,EE")
     s.add_argument("--quotas", action="store_true", help="also fetch quotasearch.asp per section")
     s.add_argument("--prereqs", action="store_true", help="also fetch prerequisitecheck.asp per course")
 

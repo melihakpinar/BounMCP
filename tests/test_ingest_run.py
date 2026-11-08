@@ -3,7 +3,7 @@ import pytest
 
 from bounmcp.db import connect, get_catalog_course, get_prerequisites, get_quota, get_sections
 from bounmcp.ingest.http import RegClient
-from bounmcp.ingest.run import run_catalog_ingest, run_schedule_ingest
+from bounmcp.ingest.run import _slug, run_catalog_ingest, run_schedule_ingest
 
 from .conftest import fixture_bytes
 
@@ -129,7 +129,7 @@ def test_catalog_ingest_passes_bolum_kod(tmp_path):
     assert seen == [{"page": "1", "pageSize": "100", "bolumKod": "60"}]
 
 
-def test_duplicate_kisaadi_pages_are_merged(tmp_path):
+def test_duplicate_short_name_pages_are_merged(tmp_path):
     """TRM appears three times in ectsdepsel with different bolum names; sections of all pages must survive."""
     def handler(req):
         if "ectsdepsel" in req.url.path:
@@ -143,7 +143,7 @@ def test_duplicate_kisaadi_pages_are_merged(tmp_path):
 
     conn = connect(":memory:")
     stats = run_schedule_ingest(_client(tmp_path, handler), conn, TERM, {"TRM"}, with_quotas=False, with_prereqs=False, log=lambda m: None)
-    codes = {r[0] for r in conn.execute("select code||'.'||section from section where kisaadi='TRM'")}
+    codes = {r[0] for r in conn.execute("select code||'.'||section from section where short_name='TRM'")}
     assert len(codes) == stats.sections
     assert len(codes) > 98                       # both pages contributed, not just the last one
     assert "CMPE101.01" in codes
@@ -165,6 +165,11 @@ def test_one_broken_department_does_not_abort_run(tmp_path):
     conn = connect(":memory:")
     stats = run_schedule_ingest(_client(tmp_path, handler), conn, TERM, {"EE", "CMPE"}, with_quotas=True, with_prereqs=False, log=lambda m: None)
     assert stats.sections == 98 and stats.errors >= 1 and stats.quotas == 0
+
+
+def test_slug_is_turkish_aware():
+    assert _slug("Işık Üniversitesi") == "isik-universitesi"
+    assert _slug("COMPUTER ENGINEERING") == "computer-engineering"
 
 
 def test_snapshot_names_are_deterministic(tmp_path):

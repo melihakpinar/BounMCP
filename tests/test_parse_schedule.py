@@ -14,7 +14,7 @@ from .conftest import fixture_text
 
 def _cmpe_current():
     return parse_schedule(
-        fixture_text("sch_cmpe.html"), expected_term="2026/2027-1", expected_kisaadi="CMPE"
+        fixture_text("sch_cmpe.html"), expected_term="2026/2027-1", expected_short_name="CMPE"
     )
 
 
@@ -43,7 +43,7 @@ def test_parse_current_term_cmpe():
     secs = _cmpe_current()
     assert len(secs) == 98
     s = next(x for x in secs if x.code == "CMPE101" and x.section == "01")
-    assert s.kisaadi == "CMPE" and s.term == "2026/2027-1"
+    assert s.short_name == "CMPE" and s.term == "2026/2027-1"
     assert s.name == "INTRODUCTION TO COMPUTER SCIENCE" and s.credits == 4 and s.ects == 6
     assert s.instructor == "ARZUCAN ÖZGÜR TÜRKMEN"
     assert s.exam_date == date(2026, 12, 22) and s.exam_slot == 3
@@ -71,14 +71,14 @@ def test_lab_without_rooms_still_has_meetings():
 
 def test_past_term_without_quota_column():
     secs = parse_schedule(
-        fixture_text("sch_cmpe_2025_2.html"), expected_term="2025/2026-2", expected_kisaadi="CMPE"
+        fixture_text("sch_cmpe_2025_2.html"), expected_term="2025/2026-2", expected_short_name="CMPE"
     )
     assert len(secs) == 95 and all(s.instructor for s in secs)
 
 
 def test_tba_rows_have_no_meetings():
     secs = parse_schedule(
-        fixture_text("sch_cmpe_2015.html"), expected_term="2015/2016-1", expected_kisaadi="CMPE"
+        fixture_text("sch_cmpe_2015.html"), expected_term="2015/2016-1", expected_short_name="CMPE"
     )
     assert any(s.meetings == [] for s in secs)
 
@@ -86,14 +86,14 @@ def test_tba_rows_have_no_meetings():
 def test_fallback_term_is_rejected():
     with pytest.raises(ScheduleFallback):
         parse_schedule(
-            fixture_text("sch_cmpe_badterm.html"), expected_term="2026-2027-1", expected_kisaadi="CMPE"
+            fixture_text("sch_cmpe_badterm.html"), expected_term="2026-2027-1", expected_short_name="CMPE"
         )
 
 
 def test_empty_page_returns_empty_list():
     assert (
         parse_schedule(
-            fixture_text("sch_cmpe_nobolum.html"), expected_term="2026/2027-1", expected_kisaadi="CMPE"
+            fixture_text("sch_cmpe_nobolum.html"), expected_term="2026/2027-1", expected_short_name="CMPE"
         )
         == []
     )

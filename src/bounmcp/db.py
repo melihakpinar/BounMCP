@@ -10,7 +10,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from bounmcp.models import CatalogCourse, Department, Prerequisites, Quota, Section
+from bounmcp.models import CODE_PREFIX, CatalogCourse, Department, Prerequisites, Quota, Section
 
 _TR_CASEFOLD = str.maketrans({"I": "ı", "İ": "i"})
 
@@ -54,26 +54,31 @@ def _ensure_term(conn: sqlite3.Connection, term: str) -> None:
 def upsert_departments(conn: sqlite3.Connection, term: str, deps: list[Department]) -> None:
     _ensure_term(conn, term)
     conn.executemany(
-        "INSERT OR IGNORE INTO department(term, kisaadi, name) VALUES (?, ?, ?)",
-        [(term, d.kisaadi, d.name) for d in deps],
+        "INSERT OR IGNORE INTO department(term, short_name, name) VALUES (?, ?, ?)",
+        [(term, d.short_name, d.name) for d in deps],
     )
     conn.commit()
 
 
 def replace_sections(
-    conn: sqlite3.Connection, term: str, kisaadi: str, sections: list[Section]
+    conn: sqlite3.Connection, term: str, short_name: str, sections: list[Section]
 ) -> None:
     _ensure_term(conn, term)
     with conn:
-        conn.execute("DELETE FROM section WHERE term = ? AND kisaadi = ?", (term, kisaadi))
+        conn.execute("DELETE FROM section WHERE term = ? AND short_name = ?", (term, short_name))
         for s in sections:
+            # A section is identified by (term, code, section); if another department's page
+            # listed it earlier, the row moves to this department instead of violating UNIQUE.
+            conn.execute(
+                "DELETE FROM section WHERE term = ? AND code = ? AND section = ?", (term, s.code, s.section)
+            )
             cur = conn.execute(
-                """INSERT INTO section(term, kisaadi, code, section, name, name_norm, credits, ects,
+                """INSERT INTO section(term, short_name, code, section, name, name_norm, credits, ects,
                                        instructor, instr_norm, exam_date, exam_slot,
                                        required_for, departments, warnings)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
-                    term, kisaadi, s.code, s.section, s.name, tr_fold(s.name), s.credits, s.ects,
+                    term, short_name, s.code, s.section, s.name, tr_fold(s.name), s.credits, s.ects,
                     s.instructor, tr_fold(s.instructor),
                     s.exam_date.isoformat() if s.exam_date else None, s.exam_slot,
                     json.dumps(s.required_for), json.dumps(s.departments), json.dumps(s.warnings),
@@ -141,7 +146,7 @@ def latest_term(conn: sqlite3.Connection) -> str | None:
 
 def list_departments(conn: sqlite3.Connection, term: str) -> list[dict[str, Any]]:
     rows = conn.execute(
-        "SELECT kisaadi, name FROM department WHERE term = ? ORDER BY name", (term,)
+        "SELECT short_name, name FROM department WHERE term = ? ORDER BY name", (term,)
     ).fetchall()
     return [dict(r) for r in rows]
 
@@ -151,11 +156,12 @@ def _fts_query(q: str) -> str:
     return " ".join(f'"{t}"*' for t in tokens)
 
 
-_CODE_LIKE = re.compile(r"^[A-Z]{2,4}\s*[A-Z0-9]{2,3}$")
+# COURSE_CODE with a possibly incomplete number, so 'CMPE 25' is a prefix search
+_CODE_LIKE = re.compile(rf"^{CODE_PREFIX}\s*[A-Z0-9]{{2,3}}$")
 
 
 def search_sections(
-    conn: sqlite3.Connection, q: str, term: str, kisaadi: str | None, limit: int
+    conn: sqlite3.Connection, q: str, term: str, short_name: str | None, limit: int
 ) -> list[dict[str, Any]]:
     compact = re.sub(r"\s+", "", q).upper()
     if _CODE_LIKE.match(q.strip().upper()):
@@ -164,13 +170,13 @@ def search_sections(
     match = _fts_query(q)
     if not match:
         return []
-    sql = """SELECT s.code, s.section, s.name, s.instructor, s.credits, s.ects, s.term, s.kisaadi
+    sql = """SELECT s.code, s.section, s.name, s.instructor, s.credits, s.ects, s.term, s.short_name
              FROM section_fts f JOIN section s ON s.id = f.rowid
              WHERE section_fts MATCH ? AND s.term = ?"""
     params: list[Any] = [match, term]
-    if kisaadi:
-        sql += " AND s.kisaadi = ?"
-        params.append(kisaadi)
+    if short_name:
+        sql += " AND s.short_name = ?"
+        params.append(short_name)
     sql += " ORDER BY bm25(section_fts, 5.0, 2.0, 1.0), s.code, s.section LIMIT ?"
     params.append(limit)
     return [dict(r) for r in conn.execute(sql, params).fetchall()]

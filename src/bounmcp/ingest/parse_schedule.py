@@ -17,7 +17,8 @@ from itertools import product
 
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
-from bounmcp.models import Meeting, Section, normalize_code, parse_decimal
+from bounmcp.ingest.text import cell_text
+from bounmcp.models import CODE_NUMBER, CODE_PREFIX, Meeting, Section, normalize_code, parse_decimal
 
 
 class ScheduleFallback(ValueError):
@@ -30,7 +31,7 @@ class LayoutError(ValueError):
 
 _SEMESTER = re.compile(r"Semester\s*:\s*</td>\s*<td[^>]*>\s*([^<\s]+)")
 _DAY_TOKEN = re.compile(r"Th|M|T|W|F|St|Su")
-_CODE_SEC = re.compile(r"^(?P<code>[A-Z]{2,4}\s*[A-Z0-9]{3})\.(?P<sec>\d{2})$")
+_CODE_SEC = re.compile(rf"^(?P<code>{CODE_PREFIX}\s*{CODE_NUMBER})\.(?P<sec>\d{{2}})$")  # page shows 'CMPE 250.01'
 
 # header label prefix -> internal key
 _COLUMNS = {
@@ -87,12 +88,8 @@ def split_hours(hours: str, n: int) -> tuple[list[int], bool]:
     return candidates[0], len(candidates) > 1
 
 
-def _text(node: LexborNode) -> str:
-    return re.sub(r"\s+", " ", node.text(separator=" ", strip=True).replace("\xa0", " ")).strip()
-
-
 def _rooms(td: LexborNode) -> list[str]:
-    return [_text(span) for span in td.css("span[onclick]")]
+    return [cell_text(span) for span in td.css("span[onclick]")]
 
 
 def _list(cell: str) -> list[str]:
@@ -113,11 +110,11 @@ def _exam_slot(cell: str) -> int | None:
     return int(cell)
 
 
-def parse_schedule(text: str, *, expected_term: str, expected_kisaadi: str) -> list[Section]:
+def parse_schedule(text: str, *, expected_term: str, expected_short_name: str) -> list[Section]:
     tree = LexborHTMLParser(text)
     header = tree.css_first("tr.schtitle")
     if header is None:
-        # Wrong kisaadi/bolum pair or missing params: the server returns a bare page.
+        # Wrong short_name/bolum pair or missing params: the server returns a bare page.
         return []
     m = _SEMESTER.search(text)
     if m is None:
@@ -125,7 +122,7 @@ def parse_schedule(text: str, *, expected_term: str, expected_kisaadi: str) -> l
     if m.group(1) != expected_term:
         raise ScheduleFallback(f"requested {expected_term}, page shows {m.group(1)}")
 
-    labels = [_text(td) for td in header.css("td")]
+    labels = [cell_text(td) for td in header.css("td")]
     col: dict[str, int] = {}
     for label, key in _COLUMNS.items():
         idx = next((i for i, l in enumerate(labels) if l.startswith(label)), None)
@@ -141,7 +138,7 @@ def parse_schedule(text: str, *, expected_term: str, expected_kisaadi: str) -> l
         tds = tr.css("td")
         if len(tds) < len(labels):
             continue
-        cells = [_text(td) for td in tds]
+        cells = [cell_text(td) for td in tds]
         classes = tr.attributes.get("class") or ""
         is_continuation = "labps" in classes or not cells[col["code_sec"]]
 
@@ -151,7 +148,7 @@ def parse_schedule(text: str, *, expected_term: str, expected_kisaadi: str) -> l
                 raise LayoutError(f"unexpected Code.Sec {cells[col['code_sec']]!r}")
             current = Section(
                 term=expected_term,
-                kisaadi=expected_kisaadi,
+                short_name=expected_short_name,
                 code=normalize_code(cm.group("code")),
                 section=cm.group("sec"),
                 name=cells[col["name"]],
@@ -171,7 +168,11 @@ def parse_schedule(text: str, *, expected_term: str, expected_kisaadi: str) -> l
         else:
             if current is None:
                 raise LayoutError("continuation row before any section row")
-            kind = {"LAB": "LAB", "P.S.": "PS"}.get(cells[col["name"]], "LAB")
+            label = cells[col["name"]]
+            kind = {"LAB": "LAB", "P.S.": "PS"}.get(label)
+            if kind is None:
+                current.warnings.append(f"unknown continuation row label {label!r}, treated as LAB")
+                kind = "LAB"
             counters[kind] = counters.get(kind, 0) + 1
             idx = counters[kind]
 
@@ -192,6 +193,6 @@ def parse_schedule(text: str, *, expected_term: str, expected_kisaadi: str) -> l
         rooms += [""] * (len(days) - len(rooms))
         current.meetings.extend(
             Meeting(kind=kind, idx=idx, day=d, slot=s, room=r)
-            for d, s, r in zip(days, slots, rooms, strict=False)
+            for d, s, r in zip(days, slots, rooms, strict=True)
         )
     return sections

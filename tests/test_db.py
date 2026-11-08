@@ -36,7 +36,7 @@ def conn():
 
 
 def _cmpe(term=TERM, fixture="sch_cmpe.html"):
-    return parse_schedule(fixture_text(fixture), expected_term=term, expected_kisaadi="CMPE")
+    return parse_schedule(fixture_text(fixture), expected_term=term, expected_short_name="CMPE")
 
 
 def test_tr_fold():
@@ -70,6 +70,17 @@ def test_replace_is_idempotent(conn):
     assert conn.execute("select count(*) from section_fts").fetchone()[0] == len(secs)
 
 
+def test_same_section_on_two_department_pages_moves_instead_of_failing(conn):
+    secs = _cmpe()
+    replace_sections(conn, TERM, "CMPE", secs)
+    replace_sections(conn, TERM, "SWE", secs[:1])          # YADYOK-style page listing another prefix's course
+    rows = conn.execute("select short_name from section where code = ? and section = ?",
+                        (secs[0].code, secs[0].section)).fetchall()
+    assert [r[0] for r in rows] == ["SWE"]
+    assert conn.execute("select count(*) from section").fetchone()[0] == len(secs)
+    assert conn.execute("select count(*) from section_fts").fetchone()[0] == len(secs)
+
+
 def test_latest_term_and_history(conn):
     replace_sections(conn, "2015/2016-1", "CMPE", _cmpe("2015/2016-1", "sch_cmpe_2015.html"))
     replace_sections(conn, "2025/2026-2", "CMPE", _cmpe("2025/2026-2", "sch_cmpe_2025_2.html"))
@@ -85,7 +96,7 @@ def test_departments_roundtrip(conn):
     upsert_departments(conn, TERM, deps)
     upsert_departments(conn, TERM, deps)
     rows = list_departments(conn, TERM)
-    assert len(rows) == 83 and {"kisaadi": "CMPE", "name": "COMPUTER ENGINEERING"} in rows
+    assert len(rows) == 83 and {"short_name": "CMPE", "name": "COMPUTER ENGINEERING"} in rows
 
 
 def test_quota_and_prereq_roundtrip(conn):

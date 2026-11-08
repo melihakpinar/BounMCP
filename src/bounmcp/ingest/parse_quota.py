@@ -6,6 +6,8 @@ import re
 
 from selectolax.lexbor import LexborHTMLParser
 
+from bounmcp.ingest.text import cell_text
+
 from bounmcp.models import Quota, QuotaRow
 
 _CAPACITY = re.compile(r"Max\.\s*Classroom Capacity:</b>\s*(\d+)")
@@ -43,10 +45,7 @@ def parse_quota(text: str, *, code: str, section: str, term: str) -> Quota:
     tree = LexborHTMLParser(text)
     rows: list[QuotaRow] = []
     for tr in tree.css("tr.schtd"):
-        cells = [
-            re.sub(r"\s+", " ", td.text(separator=" ", strip=True).replace("\xa0", " ")).strip()
-            for td in tr.css("td")
-        ]
+        cells = [cell_text(td) for td in tr.css("td")]
         if len(cells) < 4:
             continue
         rows.append(

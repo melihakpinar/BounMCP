@@ -7,7 +7,6 @@ from bounmcp.ingest.http import (
     prereq_params,
     quota_params,
     sch_params,
-    split_course_code,
 )
 
 
@@ -86,14 +85,6 @@ def test_get_json_parses_and_snapshots(tmp_path):
     c = _client(tmp_path, lambda req: httpx.Response(200, json={"a": 1}))
     assert c.get_json("/backend/api/x", {"page": "1"}, key="x") == {"a": 1}
     assert (tmp_path / "x.json").exists()
-
-
-def test_split_course_code():
-    assert split_course_code("CMPE362") == ("CMPE", "362")
-    assert split_course_code("EE212") == ("EE", "212")
-    assert split_course_code("SWE59B") == ("SWE", "59B")
-    with pytest.raises(ValueError):
-        split_course_code("X1")
 
 
 def test_param_builders():

@@ -6,9 +6,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from bounmcp.models import PrereqCondition, QuotaRow
+
 
 class DepartmentItem(BaseModel):
-    kisaadi: str = Field(description="Short department code used in course prefixes, e.g. 'CMPE'")
+    short_name: str = Field(description="Short department code used in course prefixes, e.g. 'CMPE'")
     name: str
 
 
@@ -25,7 +27,7 @@ class CourseHit(BaseModel):
     instructor: str
     credits: float | None
     ects: float | None
-    kisaadi: str
+    short_name: str
 
 
 class SearchResult(BaseModel):
@@ -102,31 +104,19 @@ class ConflictReport(BaseModel):
     ok: bool = Field(description="True when conflict_hours is at most 2 (the usual advisor limit)")
 
 
-class ConditionOut(BaseModel):
-    gpa_limit: float
-    senior: bool
-    junior: bool
-    consent_and: bool
-    consent_or: bool
-
-
 class PrereqReport(BaseModel):
     code: str
     found: bool
     groups: list[list[str]] = Field(description="For each inner list at least one course must be taken; all lists are required")
     alternatives: list[list[str]] = Field(description="Same rule as groups, written as 'A OR B' in the registration system")
     corequisites: list[str]
-    conditions: ConditionOut | None
-    satisfied: bool | None = Field(description="None when no prerequisite data exists for the course")
+    conditions: PrereqCondition | None = Field(description="GPA / standing / consent rules; not checked by `satisfied`")
+    satisfied: bool | None = Field(
+        description="Whether `taken` covers every row of groups and alternatives. Course prerequisites only; "
+        "`conditions` (GPA, standing, consent) must be checked separately. None when no data exists."
+    )
     missing: list[str]
     note: str
-
-
-class QuotaRowOut(BaseModel):
-    department: str
-    status: str
-    quota: int | str
-    current: int
 
 
 class QuotaReport(BaseModel):
@@ -136,7 +126,7 @@ class QuotaReport(BaseModel):
     capacity: int | None
     open_only_for: list[str]
     not_open_for: list[str]
-    rows: list[QuotaRowOut]
+    rows: list[QuotaRow]
     consent_required: bool
     scraped_at: str
 

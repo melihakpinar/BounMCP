@@ -6,15 +6,15 @@ CREATE TABLE IF NOT EXISTS term (
 
 CREATE TABLE IF NOT EXISTS department (
     term    TEXT NOT NULL,
-    kisaadi TEXT NOT NULL,
+    short_name TEXT NOT NULL,
     name    TEXT NOT NULL,
-    PRIMARY KEY (term, kisaadi, name)
+    PRIMARY KEY (term, short_name, name)
 );
 
 CREATE TABLE IF NOT EXISTS section (
     id           INTEGER PRIMARY KEY,
     term         TEXT NOT NULL,
-    kisaadi      TEXT NOT NULL,
+    short_name      TEXT NOT NULL,
     code         TEXT NOT NULL,       -- 'CMPE250'
     section      TEXT NOT NULL,       -- '01'
     name         TEXT NOT NULL,
@@ -28,10 +28,12 @@ CREATE TABLE IF NOT EXISTS section (
     required_for TEXT NOT NULL,       -- JSON list
     departments  TEXT NOT NULL,       -- JSON list
     warnings     TEXT NOT NULL,       -- JSON list
+    -- A section exists once per term no matter which department page (short_name) listed it;
+    -- db.replace_sections deletes by (term, short_name) AND by (term, code, section) before inserting.
     UNIQUE (term, code, section)
 );
 CREATE INDEX IF NOT EXISTS section_code_idx ON section (code, term);
-CREATE INDEX IF NOT EXISTS section_term_dept_idx ON section (term, kisaadi);
+CREATE INDEX IF NOT EXISTS section_term_dept_idx ON section (term, short_name);
 
 CREATE TABLE IF NOT EXISTS meeting (
     section_id INTEGER NOT NULL REFERENCES section(id) ON DELETE CASCADE,

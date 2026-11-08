@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 import sqlite3
-import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -13,12 +12,12 @@ from typing import Any
 import httpx
 
 from bounmcp import db
-from bounmcp.ingest.http import RegClient, prereq_params, quota_params, sch_params, split_course_code
+from bounmcp.ingest.http import RegClient, prereq_params, quota_params, sch_params
 from bounmcp.ingest.parse_departments import parse_departments
 from bounmcp.ingest.parse_prereq import parse_prerequisites
 from bounmcp.ingest.parse_quota import parse_quota
-from bounmcp.ingest.parse_schedule import LayoutError, ScheduleFallback, parse_schedule
-from bounmcp.models import CatalogCourse, Section, normalize_code
+from bounmcp.ingest.parse_schedule import ScheduleFallback, parse_schedule
+from bounmcp.models import CatalogCourse, Section, normalize_code, split_course_code
 
 Log = Callable[[str], None]
 _TERM = re.compile(r"^\d{4}/\d{4}-[123]$")
@@ -40,19 +39,20 @@ def _term_key(term: str) -> str:
 
 
 def _slug(name: str) -> str:
-    folded = unicodedata.normalize("NFKD", name.translate(str.maketrans({"I": "i", "İ": "i"})).lower())
-    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
-    return re.sub(r"[^a-z0-9]+", "-", folded).strip("-")
+    return re.sub(r"[^a-z0-9]+", "-", db.tr_fold(name)).strip("-")
 
 
-_PAGE_ERRORS = (LayoutError, ValueError, httpx.HTTPStatusError)
+# Deliberately broad: ValueError covers LayoutError and pydantic's ValidationError, so one malformed
+# page (or a parser bug on it) is logged and the crawl goes on instead of losing the whole run.
+# Blocked and Transient are not listed and still abort.
+_PAGE_ERRORS = (ValueError, httpx.HTTPStatusError)
 
 
 def run_schedule_ingest(
     client: RegClient,
     conn: sqlite3.Connection,
     term: str,
-    kisaadi_filter: set[str] | None,
+    short_name_filter: set[str] | None,
     *,
     with_quotas: bool,
     with_prereqs: bool,
@@ -66,39 +66,39 @@ def run_schedule_ingest(
     stats.departments = len(deps)
 
     seen_codes: set[str] = set()
-    by_kisaadi: dict[str, list[tuple[str, str]]] = {}
+    by_short_name: dict[str, list[str]] = {}
     for dep in deps:
-        if kisaadi_filter and dep.kisaadi not in kisaadi_filter:
+        if short_name_filter and dep.short_name not in short_name_filter:
             continue
-        by_kisaadi.setdefault(dep.kisaadi, []).append((dep.kisaadi, dep.name))
+        by_short_name.setdefault(dep.short_name, []).append(dep.name)
 
-    for kisaadi, pairs in by_kisaadi.items():
-        # Several programs share one kisaadi (SWE, TRM, LL, ...). sch.asp keys on the pair, so
+    for short_name, names in by_short_name.items():
+        # Several programs share one short_name (SWE, TRM, LL, ...). sch.asp keys on the pair, so
         # every page is fetched and merged before the department is replaced once.
         merged: dict[tuple[str, str], Section] = {}
-        for _, name in pairs:
-            key = f"{_term_key(term)}/sch_{kisaadi}_{_slug(name)}"
+        for name in names:
+            key = f"{_term_key(term)}/sch_{short_name}_{_slug(name)}"
             try:
-                text = client.get_asp("/scripts/sch.asp", sch_params(term, kisaadi, name), key=key)
-                page = parse_schedule(text, expected_term=term, expected_kisaadi=kisaadi)
+                text = client.get_asp("/scripts/sch.asp", sch_params(term, short_name, name), key=key)
+                page = parse_schedule(text, expected_term=term, expected_short_name=short_name)
             except ScheduleFallback as e:
                 stats.fallbacks += 1
-                log(f"[fallback] {kisaadi} / {name}: {e}")
+                log(f"[fallback] {short_name} / {name}: {e}")
                 continue
             except _PAGE_ERRORS as e:
                 stats.errors += 1
-                log(f"[error] {kisaadi} / {name}: {e}")
+                log(f"[error] {short_name} / {name}: {e}")
                 continue
             if not page:
-                log(f"[empty] {kisaadi} / {name}")
+                log(f"[empty] {short_name} / {name}")
                 continue
             for s in page:
                 merged.setdefault((s.code, s.section), s)
-            log(f"[sch] {kisaadi} / {name}: {len(page)} sections")
+            log(f"[sch] {short_name} / {name}: {len(page)} sections")
         sections = list(merged.values())
         if not sections:
             continue
-        db.replace_sections(conn, term, kisaadi, sections)
+        db.replace_sections(conn, term, short_name, sections)
         stats.sections += len(sections)
         stats.warnings += sum(len(s.warnings) for s in sections)
 

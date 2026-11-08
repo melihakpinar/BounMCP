@@ -11,7 +11,7 @@ from collections import defaultdict
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Literal
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
@@ -23,10 +23,9 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 
 from bounmcp import db
-from bounmcp.models import normalize_code
+from bounmcp.models import CODE_NUMBER, CODE_PREFIX, PrereqCondition, QuotaRow, normalize_code
 from bounmcp.tools_models import (
     CatalogInfo,
-    ConditionOut,
     Conflict,
     ConflictReport,
     CourseDetails,
@@ -38,7 +37,6 @@ from bounmcp.tools_models import (
     OfferingHistory,
     PrereqReport,
     QuotaReport,
-    QuotaRowOut,
     SearchResult,
     SectionDetail,
     TermOffering,
@@ -46,8 +44,7 @@ from bounmcp.tools_models import (
 
 logger = logging.getLogger(__name__)
 
-DB_PATH = os.environ.get("BOUNMCP_DB", "data/boun.sqlite")
-_SECTION_REF = re.compile(r"^(?P<code>[A-Z0-9]+)\.(?P<sec>\d{1,2})$")
+_SECTION_REF = re.compile(rf"^(?P<code>{CODE_PREFIX}{CODE_NUMBER})\.(?P<sec>\d{{1,2}})$")
 
 
 @dataclass
@@ -57,7 +54,7 @@ class AppState:
 
 @asynccontextmanager
 async def app_lifespan(server: MCPServer) -> AsyncIterator[AppState]:
-    conn = db.connect(DB_PATH)
+    conn = db.connect(os.environ.get("BOUNMCP_DB", "data/boun.sqlite"))
     try:
         yield AppState(conn=conn)
     finally:
@@ -137,7 +134,7 @@ async def boun_list_departments(
     ctx: Context[AppState],
     term: Annotated[str | None, Field(description="Term like '2026/2027-1'; defaults to the latest ingested term")] = None,
 ) -> DepartmentList:
-    """List department codes (kisaadi) and names that offer courses in a term."""
+    """List department short names (course-code prefixes such as CMPE) and full names that offer courses in a term."""
     conn = _conn(ctx)
     term = _resolve_term(conn, term)
     rows = db.list_departments(conn, term)
@@ -254,7 +251,9 @@ async def boun_check_schedule_conflicts(
 async def boun_check_prerequisites(
     ctx: Context[AppState],
     code: Annotated[str, Field(description="Course code, e.g. 'MATH202'")],
-    taken: Annotated[list[str], Field(description="Courses the student has passed, e.g. ['MATH101', 'MATH131']")] = [],
+    taken: Annotated[
+        list[str], Field(default_factory=list, description="Courses the student has passed, e.g. ['MATH101', 'MATH131']")
+    ],
 ) -> PrereqReport:
     """Explain a course's prerequisite rules from the registration system and, given the courses
     already taken, say whether they are met. Each row in `groups`/`alternatives` is satisfied by
@@ -268,7 +267,7 @@ async def boun_check_prerequisites(
             raise ToolError(f"Unknown course {code!r}. Use boun_search_courses to find the right code.")
         raise ToolError(f"Prerequisite data for {code} has not been ingested yet (run bounmcp-ingest with --prereqs).")
     have = {normalize_code(t) for t in taken}
-    conditions = ConditionOut(**p["conditions"]) if p["conditions"] else None
+    conditions = PrereqCondition(**p["conditions"]) if p["conditions"] else None
     if not p["found"]:
         return PrereqReport(
             code=code, found=False, groups=[], alternatives=[], corequisites=[], conditions=None,
@@ -281,7 +280,7 @@ async def boun_check_prerequisites(
         if not any(c in have for c in row):
             missing.append(row[0])          # name the first option of each unmet row
     satisfied = not missing
-    notes = []
+    notes = ["course prerequisites satisfied" if satisfied else "course prerequisites not satisfied"]
     if conditions:
         if conditions.gpa_limit:
             notes.append(f"GPA must be at least {conditions.gpa_limit}")
@@ -291,7 +290,7 @@ async def boun_check_prerequisites(
             notes.append("junior standing required")
         if conditions.consent_and or conditions.consent_or:
             notes.append("instructor consent involved")
-    note = "; ".join(notes) if notes else ("prerequisites satisfied" if satisfied else "prerequisites not satisfied")
+    note = "; ".join(notes)
     return PrereqReport(
         code=code, found=True, groups=p["groups"], alternatives=p["alternatives"],
         corequisites=p["corequisites"], conditions=conditions, satisfied=satisfied, missing=missing, note=note,
@@ -317,7 +316,7 @@ async def boun_get_course_quota(
             f"No quota snapshot for {code}.{section} in {term}. Verify the section with "
             "boun_get_course_details; quotas are ingested with `bounmcp-ingest schedule --quotas`."
         )
-    rows = [QuotaRowOut(**r) for r in q["rows"]]
+    rows = [QuotaRow(**r) for r in q["rows"]]
     return QuotaReport(
         code=code, section=section, term=term, capacity=q["capacity"],
         open_only_for=q["open_only_for"], not_open_for=q["not_open_for"], rows=rows,
@@ -367,23 +366,21 @@ async def health(request: Request) -> PlainTextResponse:
 # ------------------------------------------------------------------ entry points
 
 
-def main() -> None:
+def main(transport: Literal["stdio", "http"] = "stdio") -> None:
     logging.basicConfig(stream=sys.stderr, level=logging.INFO)
-    mcp.run(transport="stdio")
-
-
-_allowed_hosts = [h for h in os.environ.get("BOUNMCP_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
-app = mcp.streamable_http_app(
-    transport_security=TransportSecuritySettings(
-        allowed_hosts=_allowed_hosts + [f"{h}:*" for h in _allowed_hosts],
-        allowed_origins=[],
+    if transport == "stdio":
+        mcp.run(transport="stdio")
+        return
+    hosts = [h for h in os.environ.get("BOUNMCP_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h]
+    mcp.run(
+        transport="streamable-http",
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", "8000")),
+        transport_security=TransportSecuritySettings(
+            allowed_hosts=hosts + [f"{h}:*" for h in hosts], allowed_origins=[]
+        ),
     )
-)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "http":
-        logging.basicConfig(level=logging.INFO)
-        mcp.run(transport="streamable-http", host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
-    else:
-        main()
+    main("http" if sys.argv[1:2] == ["http"] else "stdio")
