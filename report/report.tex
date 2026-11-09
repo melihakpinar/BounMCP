@@ -1,0 +1,109 @@
+\documentclass[a4paper,12pt]{report}
+\usepackage{styles/fbe_tez}
+\usepackage[utf8x]{inputenc} % To use Unicode (e.g. Turkish) characters
+\renewcommand{\labelenumi}{(\roman{enumi})}
+\usepackage{amsmath, amsthm, amssymb}
+ % Some extra symbols
+\usepackage[bottom]{footmisc}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{graphicx}
+\usepackage{longtable}
+\graphicspath{{figures/}} % Graphics will be here
+
+\usepackage{multirow}
+\usepackage{subfigure}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+
+\begin{document}
+
+% Title Page
+\title{CMPE 492 \\ Project Title}
+\author{
+Student 1 Name Surname \\
+Student 2 Name Surname \\ \\
+Advisor: \\ 
+Advisor Name Surname
+}
+\date{}
+\maketitle{}
+\pagenumbering{roman}
+\tableofcontents
+
+\chapter{INTRODUCTION}
+\pagenumbering{arabic}
+
+\section{Broad Impact}
+\section{Ethical Considerations}
+
+\chapter{PROJECT DEFINITION AND PLANNING}
+\section{Project Definition}
+\section{Project Planning}
+\subsection{Project Time and Resource Estimation}
+\subsection{Success Criteria}
+\subsection{Risk Analysis}
+\subsection{Team Work (if applicable)}
+
+\chapter{RELATED WORK}
+Literature survey.
+
+\chapter{METHODOLOGY}
+Solution methods.
+
+\chapter{REQUIREMENTS SPECIFICATION}
+Use case diagrams.
+
+\chapter{DESIGN}
+
+\section{Information Structure}
+ER Diagrams.
+
+\section{Information Flow}
+Activity diagrams, sequence diagrams, Business Process Modeling Notation.
+
+\section{System Design}
+Class diagrams, module diagrams.
+
+\section{User Interface Design (if applicable)}
+
+\chapter{IMPLEMENTATION AND TESTING}
+\section{Implementation}
+\section{Testing}
+\section{Deployment}
+Deployment diagram, building instructions, docker/kubernetes, readme, system manual and user manual
+
+\chapter{RESULTS}
+
+\chapter{CONCLUSION}
+
+Citation examples: \cite{conference1}, \cite{article1}, \cite{book1}, \cite{mit}. Footnote example\footnote{More details: {\url{https://www.cmpe.boun.edu.tr/}}}. Referring to figures and tables: Figure \ref{fig:boun}. Table \ref{table:shortTable}.
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=0.4\textwidth]{figures/bu-logo.png}
+\caption{Figure caption}
+\label{fig:boun}
+\end{figure}
+
+\begin{table}[thbp]
+\vskip\baselineskip 
+\caption[Sample table]{Table caption.}
+\begin{center}
+\begin{tabular}{|c|c|c|} \hline
+ & \textbf{Header 1}& \textbf{Header 2}\\\hline
+\textbf{Row 1} & 100  & 300 \\\hline
+\textbf{Row 2} & 200  & 400 \\\hline
+\end{tabular}
+\label{table:shortTable}
+\end{center}
+\end{table}
+
+\bibliographystyle{styles/fbe_tez_v11}
+\bibliography{references}
+
+\appendix	
+\chapter{SAMPLE APPENDIX}
+Contents of the appendix.
+
+\end{document}
