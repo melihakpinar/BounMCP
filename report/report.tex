@@ -1,6 +1,8 @@
 \documentclass[a4paper,12pt]{report}
 \usepackage{styles/fbe_tez}
 \usepackage[utf8x]{inputenc} % To use Unicode (e.g. Turkish) characters
+\usepackage[T1]{fontenc}
+\usepackage{lmodern} % vector T1 fonts (Computer Modern look) so Turkish letters render and copy correctly
 \renewcommand{\labelenumi}{(\roman{enumi})}
 \usepackage{amsmath, amsthm, amssymb}
  % Some extra symbols
@@ -15,95 +17,901 @@
 \usepackage{subfigure}
 \usepackage{algorithm}
 \usepackage{algorithmic}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, shapes.multipart, fit, calc, backgrounds}
+
+% Placeholders that the team must fill in before submission
+\newcommand{\fillme}[1]{\textcolor{red}{[#1]}}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+
+\tikzset{
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, inner sep=4pt, font=\small},
+  store/.style={draw, cylinder, shape border rotate=90, aspect=0.2, align=center, minimum height=12mm, minimum width=24mm, font=\small},
+  arr/.style={-{Stealth[length=2.5mm]}, thick},
+  darr/.style={-{Stealth[length=2.5mm]}, thick, dashed},
+  ent/.style={draw, rectangle split, rectangle split parts=2, align=left, font=\scriptsize, inner sep=3pt, rectangle split part fill={black!10, white}},
+  uc/.style={draw, ellipse, align=center, font=\scriptsize, minimum width=34mm, minimum height=8mm, inner sep=1pt},
+  act/.style={draw, rounded corners=6pt, align=center, font=\scriptsize, minimum width=58mm, minimum height=7mm},
+  dec/.style={draw, diamond, aspect=2.6, align=center, font=\scriptsize, inner sep=1pt},
+}
 
 \begin{document}
 
 % Title Page
-\title{CMPE 492 \\ Project Title}
+\title{CMPE 492 \\ BounMCP: A Model Context Protocol Server for Course Planning at Boğaziçi University}
 \author{
-Student 1 Name Surname \\
-Student 2 Name Surname \\ \\
-Advisor: \\ 
-Advisor Name Surname
+Ahmet Akdağ \\
+Mesut Melih Akpınar \\ \\
+Advisor: \\
+Can Özturan
 }
 \date{}
 \maketitle{}
 \pagenumbering{roman}
 \tableofcontents
 
+%======================================================================
 \chapter{INTRODUCTION}
 \pagenumbering{arabic}
 
+Every term, Boğaziçi University students build their schedule from several separate
+web pages. The registration system lists the sections a department offers, a second page
+shows the quota of each section, a third shows the prerequisites of each course, and the
+undergraduate catalogue, the department web sites, the final exam schedule and the academic
+calendar each live somewhere else. The questions students actually ask, such as
+``\emph{Which courses can I take this term without a time conflict?}'',
+``\emph{Do I satisfy the prerequisites of MATH202?}'' or
+``\emph{Is CMPE150 open to my department?}'', need data from several of these pages at once.
+Answering them today is manual work, and mistakes found during add/drop week are costly.
+
+Large language model (LLM) assistants are a natural interface for such questions, but on their
+own they do not know the current term's sections, rooms or quotas, and they tend to invent
+plausible but wrong answers when asked \cite{ji2023hallucination}. The Model Context Protocol
+(MCP) \cite{anthropic2024mcp, mcpspec} is an open protocol that lets an LLM client call
+external \emph{tools} that return structured data. BounMCP is an MCP server that exposes
+Boğaziçi course data as a set of read-only tools. A periodic ingest job collects the data from
+the public pages of the registration system into a local SQLite database, and the tools answer
+questions only from that database. The LLM client (for example Claude Desktop or Claude Code)
+decides which tools to call, and the answer it gives the student is grounded in the returned
+records.
+
+This midterm report describes the work done so far: the survey of the available data sources,
+the design of the database and the tool catalogue, the implementation of the ingest pipeline and
+the first seven MCP tools, the test suite, and the results of a full ingest of the
+2026/2027 Fall term. Chapter~\ref{ch:planning} lists the work that remains until the final
+report.
+
 \section{Broad Impact}
+
+Boğaziçi has more than 80 departments and programs in the registration system, and in the
+2026/2027 Fall term they offer 2,859 sections of 1,399 distinct courses (Chapter~\ref{ch:results}).
+Every undergraduate student goes through course selection at least twice a year, and academic
+advisors answer the same questions about conflicts, quotas and prerequisites for each of their
+advisees. A tool that answers these questions correctly in natural language can
+\begin{itemize}
+  \item reduce the time students spend cross-checking pages during registration and add/drop,
+  \item reduce failed registrations caused by unmet prerequisites, department restrictions or
+        instructor consent requirements that the student did not notice,
+  \item reduce the routine load on academic advisors, so that advising meetings can focus on
+        actual academic decisions,
+  \item make information more accessible to students who are less familiar with the system,
+        such as first-year, exchange and double-major students.
+\end{itemize}
+Because MCP is an open standard, the same server works with any MCP-capable client, and the
+approach (ingest public data, expose read-only tools) can be reused by other universities with
+similar registration systems.
+
 \section{Ethical Considerations}
 
+\textbf{Load on university servers.} All data comes from public pages that do not require a
+login. The HTTP client sends at most one request per second, identifies itself with a
+descriptive User-Agent (\texttt{BounMCP/0.1 (CMPE492 graduation project)}), retries only on
+network errors and 5xx responses with exponential back-off, and stops the whole run as soon
+as the server returns its block or reCAPTCHA page. We deliberately do not use the form at
+\path{/BUIS/General/schedule.aspx}, which is protected by reCAPTCHA; the same parameters are
+available from a public page without a captcha. Raw responses are stored as snapshots so that
+parsers can be re-run offline without contacting the server again.
+
+\textbf{Personal data.} BounMCP stores no student data. The only personal data in the database
+are instructor names, which are published on the public schedule pages. Future tools that list
+advisor and instructor e-mail addresses will only use addresses that the university already
+publishes, and will not combine them with other sources. The student's own course history, when
+given to a tool such as the prerequisite checker, is a tool argument only and is never stored by
+the server. This is in line with the Turkish Personal Data Protection Law (KVKK).
+
+\textbf{Correctness and responsibility.} An LLM can still misread a correct tool result. To
+limit this, every tool returns structured, typed output and an explicit note when data is
+missing (for example, the registration system shows the same page for ``no prerequisites'' and
+``no such course'', so the tool says so instead of answering ``no prerequisites''). Every
+tool is annotated as read-only, and BounMCP never registers students for courses or changes
+anything on the university side. The final decision remains with the student and their
+advisor; the documentation states that the official registration system is the authority.
+
+%======================================================================
 \chapter{PROJECT DEFINITION AND PLANNING}
+\label{ch:planning}
+
 \section{Project Definition}
+
+The goal of the project is to build an MCP server that lets a student ask an LLM assistant
+course planning questions about Boğaziçi University and get answers grounded in the
+university's own data. The project has three parts:
+\begin{enumerate}
+  \item \textbf{Ingest.} A command line program (\texttt{bounmcp-ingest}) that collects course
+        data from the public registration pages and stores it in a local SQLite database. It is
+        run at the start of each term and after add/drop.
+  \item \textbf{Storage.} A normalized SQLite schema with full-text search for sections,
+        meetings, quotas, prerequisites and the course catalog, kept per term so that the
+        history of offerings can be queried.
+  \item \textbf{MCP server.} A server (\texttt{bounmcp}) that exposes the database as read-only
+        MCP tools over the standard stdio and Streamable HTTP transports.
+\end{enumerate}
+The tools never query the live site. This keeps the response time low, puts no load on the
+university servers during question answering, and makes every answer reproducible from a known
+snapshot.
+
+The two main questions the finished system must answer are ``\emph{Which courses do I still need
+to take to graduate?}'' and ``\emph{Which sections can I take this term?}''. Both need the
+lower-level tools that are implemented now: course search and details, conflict checking,
+prerequisite checking, quotas and offering history. The full tool catalogue designed so far has
+31 tools in seven groups (Table~\ref{tab:catalogue}).
+
 \section{Project Planning}
+
 \subsection{Project Time and Resource Estimation}
+
+Table~\ref{tab:timeline} shows the plan for the term. The first phase, the source survey,
+was completed on 30 October 2026 and is documented in the project's \texttt{TOOLS.MD} file
+(19 data sources, each tested with \texttt{curl}). The implementation of the ingest pipeline,
+the database and the first seven tools was completed in the first week of November 2026.
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Project timeline for the 2026/2027 Fall term.}
+\label{tab:timeline}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|l|X|l|} \hline
+\textbf{Dates} & \textbf{Work package} & \textbf{Status} \\ \hline
+Until Oct 30 & Survey of public data sources, tool catalogue design (\texttt{TOOLS.MD}) & Done \\ \hline
+Nov 1 -- Nov 8 & Parsers, HTTP client, SQLite schema, ingest CLI, first 7 MCP tools, tests, full ingest of 2026/2027-1 & Done \\ \hline
+Nov 9 -- Nov 17 & Midterm report, advisor review & In progress \\ \hline
+Nov 18 -- Nov 29 & Historical backfill (2020/2021 onwards), final exam schedule (S9), curricula of 3 departments, \texttt{get\_remaining\_courses} & Planned \\ \hline
+Nov 30 -- Dec 10 & \texttt{plan\_semester} (section combination search), advisors (S8), academic calendar (S14) & Planned \\ \hline
+Dec 11 -- Dec 17 & Evaluation with a question set, HTTP deployment, documentation & Planned \\ \hline
+Dec 18 -- Dec 21 & Final report, poster, video, presentation & Planned \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+
+\textbf{Resources.} The project needs no paid infrastructure. It uses Python 3.12, the official
+MCP Python SDK, \texttt{httpx}, \texttt{selectolax} for HTML parsing, \texttt{pydantic} for typed
+models and SQLite with FTS5. A full ingest of one term takes about 4,500 HTTP requests, which is
+about 75 minutes at one request per second. The resulting database is 3.1~MB and the raw
+snapshots are 24~MB, so the system runs on a laptop. An MCP-capable LLM client (Claude Desktop
+or Claude Code) is used for end-to-end testing.
+
 \subsection{Success Criteria}
+
+The project will be considered successful if, by the final report:
+\begin{enumerate}
+  \item The ingest of a full term completes with no parser errors, and every section listed on
+        the registration pages is in the database (met for 2026/2027-1, see
+        Chapter~\ref{ch:results}).
+  \item At least 15 of the 31 designed tools are implemented and tested, including the two main
+        planning tools \texttt{get\_remaining\_courses} and \texttt{plan\_semester}
+        (7 implemented so far).
+  \item On a set of at least 50 realistic student questions with hand-checked answers, the LLM
+        client with BounMCP answers at least 90\% correctly, and clearly better than the same
+        client without BounMCP.
+  \item Every tool call answers in under 200~ms on a laptop (currently 2--32~ms).
+  \item The ingest never triggers the server's block page and never sends more than one request
+        per second.
+\end{enumerate}
+
 \subsection{Risk Analysis}
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Main risks and their mitigations.}
+\label{tab:risks}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|X|c|X|} \hline
+\textbf{Risk} & \textbf{Impact} & \textbf{Mitigation} \\ \hline
+Prerequisite semantics are misread (OR vs.\ AND). & High & Semantics were checked against live examples (CMPE250, MATH202) and are covered by tests; the tool explains the rule it applied. \\ \hline
+Curricula are not machine-readable and differ by department. & Medium & Start with 3 departments entered semi-manually, store the curriculum version per entry year. \\ \hline
+The LLM misinterprets a correct tool result. & Medium & Typed, structured outputs; explicit \texttt{note} fields; tool descriptions that state the semantics; evaluation with a question set. \\ \hline
+Source data is incomplete for some courses (no prerequisite record, no final exam date). & Medium & Tools state explicitly when data is missing instead of answering ``none''; gaps are listed in the results. \\ \hline
+Data becomes stale (quotas change during add/drop). & Low & Every quota snapshot is time-stamped and the tool returns the time of the snapshot. \\ \hline
+The two planning tools take longer than planned. & Medium & They build on the seven tools that already work; curricula start with three departments and are extended only if time allows. \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+
 \subsection{Team Work (if applicable)}
 
+The project is carried out by two students, and the work so far has been shared equally.
+Both members took part in every design decision (offline ingest instead of live queries, the
+database schema, the tool conventions) and in writing this report. The repository is hosted on
+GitHub, and every change goes through a pull request that the other member reviews before it is
+merged into \texttt{main}.
+
+\begin{itemize}
+  \item \textbf{Mesut Melih Akpınar} carried out the survey of the university's data sources and
+        designed the catalogue of 31 tools, which defines the data and the logic of each tool.
+        He reviewed the implementation and improved its code quality and robustness before it
+        was merged.
+  \item \textbf{Ahmet Akdağ} implemented the ingest pipeline, the database and the first seven
+        MCP tools with their tests, and ran the full ingest of the 2026/2027 Fall term.
+\end{itemize}
+
+The remaining work is split in the same way, so that each member owns one of the two main
+planning tools. Mesut Melih Akpınar will enter the curricula of the first three departments and
+build \texttt{get\_remaining\_courses}, together with the advisor list and the academic
+calendar. Ahmet Akdağ will run the historical backfill, add the final exam schedule and build
+\texttt{plan\_semester}. The evaluation question set, the deployment, the final report, the
+poster and the video will be prepared together.
+
+%======================================================================
 \chapter{RELATED WORK}
-Literature survey.
 
+\textbf{Tool use by language models.} LLMs can be extended with external tools so that they
+retrieve facts or run computations instead of generating them. Toolformer
+\cite{schick2023toolformer} showed that a model can learn when to call simple APIs, ReAct
+\cite{yao2023react} interleaves reasoning steps with actions that query an environment, and
+Gorilla \cite{patil2023gorilla} and ToolLLM \cite{qin2024toolllm} train and evaluate models on
+calling large sets of real APIs. These works show that the quality of the tool interface (clear
+names, typed arguments, informative errors) strongly affects how reliably a model uses a tool,
+which guided the design of the BounMCP tool descriptions and error messages.
+
+\textbf{Retrieval-augmented generation.} Retrieval-augmented generation (RAG)
+\cite{lewis2020rag} grounds the output of a model in documents retrieved from an external
+store, and is the standard way to reduce hallucination on factual questions
+\cite{ji2023hallucination}. Course data, however, is mostly structured (sections, slots, quotas,
+prerequisite rules), and questions such as conflict checking need exact computation rather than
+text retrieval. BounMCP therefore uses structured tools over a relational database for this
+data, and plans to use text retrieval only for unstructured sources such as regulations.
+
+\textbf{Model Context Protocol.} MCP \cite{anthropic2024mcp, mcpspec} is an open protocol,
+introduced in November 2024, that standardizes how an LLM application discovers and calls tools
+offered by a server. A server declares each tool with a name, a description, a JSON Schema for
+the input and optionally for the output, and annotations such as ``read-only''. Because the
+protocol is client-independent, one server works with every MCP-capable assistant. BounMCP
+uses the official Python SDK and returns structured output for every tool.
+
+\textbf{Course timetabling and planning.} Building a conflict-free timetable is a classical
+constraint satisfaction problem \cite{schaerf1999survey}. University timetabling research mostly
+studies the institution's side of the problem (assigning courses to rooms and times). The
+student's side, choosing among existing sections, is a smaller search problem that can be
+solved with backtracking over the sections of the chosen courses; this is the approach planned
+for \texttt{plan\_semester}. Existing student-facing tools at universities are usually web
+schedule builders that need the student to pick sections by hand and do not check prerequisites
+or department quotas. To our knowledge there is no tool that answers Boğaziçi course planning
+questions in natural language from the registration data.
+
+%======================================================================
 \chapter{METHODOLOGY}
-Solution methods.
 
+\textbf{Source survey.} Before writing code, every candidate data source was called with
+\texttt{curl} without logging in, and its contents, parameters, encoding and limits were
+recorded. Nineteen sources were found to be usable (Table~\ref{tab:sources} lists the ones used
+so far). Two important findings were that the old ASP pages behind the registration web
+application are public, and that the department list page (S2) gives the exact
+\texttt{(kisaadi, bolum)} pairs the schedule page needs, which avoids the reCAPTCHA-protected
+search form.
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Data sources used by the current implementation.}
+\label{tab:sources}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|c|l|X|} \hline
+\textbf{ID} & \textbf{Endpoint} & \textbf{Contents} \\ \hline
+S1 & \texttt{/scripts/sch.asp} & All sections of a department in a term: code, name, credits, ECTS, instructor, days, slots, rooms, final exam date and slot, ``Required for'', LAB and P.S. rows \\ \hline
+S2 & \texttt{/scripts/ectsdepsel.asp} & The 83 \texttt{(kisaadi, department name)} pairs \\ \hline
+S4 & \texttt{/scripts/prerequisitecheck.asp} & Prerequisite groups, alternatives, corequisites, GPA / senior / junior / consent conditions \\ \hline
+S5 & \texttt{/scripts/quotasearch.asp} & Classroom capacity, departmental quotas, ``open only for'' restrictions, instructor consent \\ \hline
+S11 & \texttt{/backend/api/...} & JSON backend of the registration application: programs and the course catalog (Turkish names, weekly hour split) \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+
+\textbf{Offline ingest instead of live queries.} The tools answer only from a local database
+that is filled by a separate ingest job. Live scraping during a conversation would be slow
+(each page takes a second at our rate limit), would put load on the university servers every
+time a student asks a question, and would make answers depend on the network. Data that changes
+during the term (quotas) is stored as time-stamped snapshots.
+
+\textbf{Robust parsing.} The source pages are old ASP pages with malformed HTML (unclosed tags,
+missing outer tables) and windows-1254 encoding. The parsers follow three rules:
+(i) columns are found by their header label, because some columns (for example
+\texttt{Quota}) appear only in the current term;
+(ii) anything unexpected raises an explicit error (\texttt{LayoutError},
+\texttt{ScheduleFallback}) instead of silently loading wrong data; and
+(iii) small inconsistencies that do not invalidate a row, such as a different number of rooms
+and meetings, are kept as per-section warnings.
+
+\textbf{Resolving the slot encoding.} On the schedule page the \texttt{Days} column is a run of
+day tokens (\texttt{M T W Th F St}) and the \texttt{Hours} column is the slot numbers
+concatenated without separators, so \texttt{TTT / 91011} means slots 9, 10 and 11, and
+\texttt{TTWW / 910910} means 9, 10, 9, 10. The parser splits the digit string into exactly as
+many slots as there are day tokens, each between 1 and 14, by enumerating every split into
+one- and two-digit tokens. If several splits are valid, it prefers the one with the most
+single-digit tokens and records an ``ambiguous hours'' warning. Slot $n$ runs from
+$(8+n)$:00 to $(8+n)$:50.
+
+\textbf{Prerequisite semantics.} A course can have several prerequisite rows, each a
+\texttt{;}-separated list. By checking live examples it was established that the courses in one
+row are alternatives (OR) and all rows must hold (AND). For example, CMPE250 has the single row
+\texttt{CMPE160;CMPE210;IE201} (three interchangeable programming courses), and MATH202 has the
+two rows \texttt{MATH101;MATH131} and \texttt{MATH201;MATH221}. A course's prerequisite rule is
+therefore a conjunctive normal form
+\begin{equation}
+  \mathrm{Prereq}(c) \;=\; \bigwedge_{g \in G(c)} \; \bigvee_{x \in g} \mathrm{passed}(x),
+\end{equation}
+where $G(c)$ is the set of rows of course $c$. The page also has a separate table of explicit
+``\texttt{A OR B}'' alternatives and a condition row (minimum GPA, senior or junior standing,
+instructor consent), which are stored separately.
+
+\textbf{Conflict counting.} Two sections conflict in every \emph{(day, slot)} cell that both use.
+The conflict checker places every meeting of every section, including LAB and P.S. groups, into
+a day $\times$ slot grid and reports every cell with more than one entry. The number of
+conflicting cells is the number of conflicting hours, and the schedule is marked acceptable if
+this number is at most 2, which is the limit advisors normally accept. Final exams clash when two
+courses share the same \emph{(date, slot)}. Because a student attends only one LAB or P.S. group,
+conflicts with these groups are labelled with the group number so the student can see when a
+conflict is avoidable.
+
+\textbf{Test-driven development.} Every parser is developed against saved copies of real pages
+(fixtures), including edge cases such as a department page with no rows, a page that silently
+falls back to another term, a page from 2015, and courses with OR-groups, alternatives and
+conditions. The MCP tools are tested end-to-end through an in-memory MCP client.
+
+%======================================================================
 \chapter{REQUIREMENTS SPECIFICATION}
-Use case diagrams.
 
+\textbf{Actors.} The \emph{student} asks questions in natural language through an MCP client.
+The \emph{LLM client} (for example Claude Desktop) chooses and calls the tools. The
+\emph{maintainer} runs the ingest at the start of each term and after add/drop.
+Figure~\ref{fig:usecase} shows the use cases.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=4mm]
+  % system boundary
+  \node[uc] (u1) at (0,0) {Search courses};
+  \node[uc, below=of u1] (u2) {View course details};
+  \node[uc, below=of u2] (u3) {Check schedule conflicts};
+  \node[uc, below=of u3] (u4) {Check prerequisites};
+  \node[uc, below=of u4] (u5) {View quota and restrictions};
+  \node[uc, below=of u5] (u6) {View offering history};
+  \node[uc, below=of u6, dashed] (u7) {Plan semester (planned)};
+  \node[uc, below=of u7, dashed] (u8) {Remaining courses (planned)};
+  \node[uc, right=14mm of u3] (m1) {Ingest a term};
+  \node[uc, below=of m1] (m2) {Ingest course catalog};
+  \node[uc, below=of m2] (m3) {Re-parse snapshots};
+  \node[draw, thick, fit=(u1)(u8)(m1)(m3), inner sep=5mm, label={[font=\small\bfseries]above:BounMCP}] (sys) {};
+  % actors
+  \node[font=\small, align=center] (stu) at ($(sys.west)+(-2.0,1.2)$) {\Large$\bigcirc$\\[-1mm]\rule{0.4pt}{5mm}\\Student};
+  \node[font=\small, align=center] (llm) at ($(sys.west)+(-2.0,-2.2)$) {\fbox{LLM}\\client};
+  \node[font=\small, align=center] (mnt) at ($(sys.east)+(1.8,0)$) {\Large$\bigcirc$\\[-1mm]\rule{0.4pt}{5mm}\\Maintainer};
+  \draw[arr] (stu) -- node[left, font=\scriptsize]{asks} (llm);
+  \foreach \u in {u1,u2,u3,u4,u5,u6,u7,u8} \draw (llm.east) -- (\u.west);
+  \foreach \u in {m1,m2,m3} \draw (mnt.west) -- (\u.east);
+\end{tikzpicture}}
+\caption{Use case diagram. Dashed use cases are planned for the final report.}
+\label{fig:usecase}
+\end{figure}
+
+\textbf{Functional requirements.}
+\begin{enumerate}
+  \item[FR1] The ingest shall collect all sections, meetings (lecture, LAB, P.S.), rooms and
+             final exam slots of a given term for all departments.
+  \item[FR2] The ingest shall optionally collect the quota of every section and the
+             prerequisites of every course offered in the term.
+  \item[FR3] The ingest shall collect the course catalog with Turkish names and weekly hour
+             splits.
+  \item[FR4] The server shall let the client search sections by code, name or instructor,
+             ignoring Turkish diacritics and case.
+  \item[FR5] The server shall return all sections of a course with their meetings, times, rooms
+             and final exam slot.
+  \item[FR6] The server shall report time conflicts and final exam clashes between given
+             sections and say whether the total is acceptable (at most 2 hours).
+  \item[FR7] The server shall explain the prerequisite rule of a course and, given a list of
+             passed courses, say whether it is satisfied and what is missing.
+  \item[FR8] The server shall return the capacity, departmental quotas, restrictions and consent
+             requirement of a section.
+  \item[FR9] The server shall return the terms in which a course was offered and a simple
+             offering pattern.
+  \item[FR10] (Planned) The server shall list the courses and elective slots a student still
+             needs, and propose conflict-free section combinations for a term.
+\end{enumerate}
+
+\textbf{Non-functional requirements.}
+\begin{enumerate}
+  \item[NFR1] All tools shall be read-only and shall not contact the live site.
+  \item[NFR2] The ingest shall send at most one request per second and shall stop on the
+              server's block page.
+  \item[NFR3] Tool calls shall answer in under 200~ms on a laptop.
+  \item[NFR4] Errors shall be actionable: they shall tell the client which tool or argument to
+              use instead.
+  \item[NFR5] The server shall support the stdio transport (local clients) and Streamable HTTP
+              (remote deployment).
+\end{enumerate}
+
+%======================================================================
 \chapter{DESIGN}
 
 \section{Information Structure}
-ER Diagrams.
+
+Figure~\ref{fig:er} shows the database schema. Sections and departments are stored per term so
+that several terms can live in one database. Prerequisites and catalog entries do not depend on
+the term and are linked to sections by course code; these links are logical (dashed) rather than
+foreign keys, because a course can have catalog or prerequisite data without being offered in
+the current term. Quotas are stored as time-stamped snapshots, so the history of a section's
+quota during registration is kept. Lists that are only read as a whole (for example the
+prerequisite groups or the ``Required for'' departments) are stored as JSON columns. A virtual
+FTS5 table indexes the course code, the normalized course name and the normalized instructor
+name of every section, and is kept in sync by triggers.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=10mm and 8mm]
+  \node[ent] (term) {\textbf{term}\nodepart{two}\underline{term}\\year\\season};
+  \node[ent, right=of term] (dept) {\textbf{department}\nodepart{two}\underline{term, short\_name, name}};
+  \node[ent, below=12mm of term] (sec) {\textbf{section}\nodepart{two}\underline{id}\\term, short\_name\\code, section\\name, name\_norm\\credits, ects\\instructor, instr\_norm\\exam\_date, exam\_slot\\required\_for, departments\\warnings};
+  \node[ent, right=14mm of sec] (meet) {\textbf{meeting}\nodepart{two}section\_id (FK)\\kind (LEC/PS/LAB)\\idx, day, slot\\room};
+  \node[ent, below=10mm of meet] (quota) {\textbf{quota\_snapshot}\nodepart{two}term, code, section\\capacity\\open\_only\_for\\not\_open\_for\\rows\_json\\found, scraped\_at};
+  \node[ent, below=10mm of sec, xshift=-14mm] (pre) {\textbf{prerequisite}\nodepart{two}\underline{code}\\groups\_json\\alternatives\_json\\conditions\_json\\coreqs\_json, found};
+  \node[ent, right=6mm of pre] (cat) {\textbf{catalog\_course}\nodepart{two}\underline{code}\\name, name\_tr\\credits, ects\\tul, bolum\_kod\\syllabus\_id};
+  \node[draw, dashed, font=\scriptsize, align=left, right=of dept] (fts) {\textbf{section\_fts} (FTS5)\\code, name\_norm,\\instr\_norm};
+
+  \draw (term) -- node[above, font=\scriptsize]{1 : N} (dept);
+  \draw (term) -- node[left, font=\scriptsize]{1 : N} (sec);
+  \draw (sec) -- node[above, font=\scriptsize]{1 : N} (meet);
+  \draw (sec.east) ++(0,-12mm) -| node[pos=0.25, below, font=\scriptsize]{1 : N} (quota.west);
+  \draw[dashed] (sec.south) ++(-10mm,0) -- node[left, font=\scriptsize]{N : 1, code} (pre.north);
+  \draw[dashed] (sec.south) ++(6mm,0) -- node[right, font=\scriptsize]{N : 1, code} (cat.north);
+  \draw[dashed] (sec.north east) -- node[right, font=\scriptsize, pos=0.4]{indexed by} (fts.south west);
+\end{tikzpicture}
+\caption{Entity-relationship diagram of the BounMCP database. Dashed lines are logical links by
+course code or the full-text index.}
+\label{fig:er}
+\end{figure}
 
 \section{Information Flow}
-Activity diagrams, sequence diagrams, Business Process Modeling Notation.
+
+\textbf{Ingest.} Figure~\ref{fig:ingest} shows the activity flow of a term ingest. The program
+first reads the department list (S2). Several programs share one prefix (for example
+\texttt{SWE} or \texttt{LL}), and the schedule page is keyed by the pair, so all pages of a
+prefix are fetched and merged before the prefix's sections are replaced in one transaction.
+For each section the quota page is fetched, and for each distinct course code the prerequisite
+page is fetched once. Every raw response is written to a snapshot directory before it is
+parsed. Errors on a single page are logged and counted, and the run continues; only the block
+page stops the run.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4.5mm]
+  \node[circle, fill=black, minimum size=3mm, inner sep=0] (start) {};
+  \node[act, below=of start] (a1) {Fetch department list (S2) and store departments};
+  \node[act, below=of a1] (a2) {Group \texttt{(short\_name, name)} pairs by prefix};
+  \node[act, below=of a2] (a3) {Fetch \texttt{sch.asp} for every pair of the prefix\\(paced 1 req/s, snapshot saved)};
+  \node[dec, below=of a3] (d1) {Page term =\\requested?};
+  \node[act, right=12mm of d1, minimum width=26mm] (fb) {Count fallback,\\skip page};
+  \node[act, below=of d1] (a4) {Parse sections and meetings, merge pages of the prefix};
+  \node[act, below=of a4] (a5) {Replace the prefix's sections in one transaction};
+  \node[act, below=of a5] (a6) {[\texttt{--quotas}] fetch and store a quota snapshot per section};
+  \node[act, below=of a6] (a7) {[\texttt{--prereqs}] fetch prerequisites once per course code};
+  \node[dec, below=of a7] (d2) {More\\prefixes?};
+  \node[circle, draw, below=of d2, minimum size=4mm, inner sep=0] (end) {};
+  \node[circle, fill=black, minimum size=2mm, inner sep=0] at (end) {};
+  \node[act, left=10mm of a3, minimum width=24mm, fill=red!8] (blk) {Block page:\\stop run};
+
+  \draw[arr] (start) -- (a1);
+  \draw[arr] (a1) -- (a2);
+  \draw[arr] (a2) -- (a3);
+  \draw[arr] (a3) -- (d1);
+  \draw[arr] (d1) -- node[above, font=\scriptsize]{no} (fb);
+  \draw[arr] (d1) -- node[right, font=\scriptsize]{yes} (a4);
+  \draw[arr] (a4) -- (a5);
+  \draw[arr] (a5) -- (a6);
+  \draw[arr] (a6) -- (a7);
+  \draw[arr] (a7) -- (d2);
+  \draw[arr] (d2) -- node[right, font=\scriptsize]{no} (end);
+  \draw[arr] (d2.west) -- ++(-36mm,0) |- node[pos=0.25, left, font=\scriptsize]{yes} (a3.west);
+  \draw[darr] (a3.west) ++(0,2mm) -- (blk.east |- {$(a3.west)+(0,2mm)$});
+\end{tikzpicture}
+\caption{Activity diagram of a term ingest (\texttt{bounmcp-ingest schedule}).}
+\label{fig:ingest}
+\end{figure}
+
+\textbf{Question answering.} Figure~\ref{fig:sequence} shows a typical conversation. The student
+asks a question, the LLM client chooses one or more tools from the descriptions the server
+advertised at start-up, and the server answers each call with a single database query and
+returns typed JSON. The client then writes the answer in natural language. The server
+instructions suggest the order \texttt{search} $\rightarrow$ \texttt{details} $\rightarrow$
+\texttt{conflicts / prerequisites}.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize]
+  \foreach \x/\n/\t in {0/s/Student, 4.4/c/LLM client, 9.2/m/BounMCP server, 13/d/SQLite} {
+    \node[draw, fill=black!8, minimum width=22mm, minimum height=7mm, font=\small] (\n) at (\x,0) {\t};
+    \draw[dashed, gray] (\x,-0.35) -- (\x,-10.2);
+  }
+  \newcommand{\msg}[5][]{\draw[arr, #1] (#2,#4) -- node[above, align=center, fill=white, inner sep=1pt]{#5} (#3,#4);}
+  \msg{9.2}{4.4}{-1.0}{\texttt{tools/list} result: 7 tools with schemas}
+  \msg{0}{4.4}{-2.3}{``Can I take CMPE443\\and CMPE481 together?''}
+  \msg{4.4}{9.2}{-3.2}{\texttt{boun\_get\_course\_details("CMPE481")}}
+  \msg{9.2}{13}{-3.9}{SELECT sections, meetings}
+  \msg[dashed]{13}{9.2}{-4.6}{rows}
+  \msg[dashed]{9.2}{4.4}{-5.3}{\texttt{CourseDetails} (JSON)}
+  \msg{4.4}{9.2}{-6.5}{\texttt{boun\_check\_schedule\_conflicts}\\\texttt{(["CMPE443.01", "CMPE481.01"])}}
+  \msg{9.2}{13}{-7.2}{SELECT meetings, exams}
+  \msg[dashed]{13}{9.2}{-7.9}{rows}
+  \msg[dashed]{9.2}{4.4}{-8.6}{\texttt{ConflictReport}: 1 hour, with LAB 1}
+  \msg[dashed]{4.4}{0}{-9.8}{``Yes. Only LAB group 1\\overlaps; choose LAB group 2.''}
+\end{tikzpicture}}
+\caption{Sequence diagram of a schedule question.}
+\label{fig:sequence}
+\end{figure}
 
 \section{System Design}
-Class diagrams, module diagrams.
+
+Figure~\ref{fig:architecture} shows the modules and their dependencies. The ingest side and the
+server side share only the database module and the data models, so they can be developed,
+tested and deployed separately.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm and 6mm]
+  \node[box, fill=blue!6] (site) {registration.bogazici.edu.tr\\(public ASP pages, JSON backend)};
+  \node[box, below=of site] (http) {\texttt{ingest/http.py}\\RegClient: 1 req/s, retries,\\cp1254 decoding, block detection};
+  \node[store, right=14mm of http] (snap) {raw\\snapshots};
+  \node[box, below=of http] (parse) {\texttt{ingest/parse\_*.py}\\departments, schedule,\\quota, prerequisites};
+  \node[box, below=of parse] (run) {\texttt{ingest/run.py}, \texttt{cli.py}\\ingest flows, statistics};
+  \node[box, right=of run] (models) {\texttt{models.py}\\pydantic records};
+  \node[store, below=of run] (db) {SQLite + FTS5\\\texttt{boun.sqlite}};
+  \node[box, right=of db] (dbpy) {\texttt{db.py}\\schema, loaders,\\read queries};
+  \node[box, below=of db] (srv) {\texttt{server.py}\\7 MCP tools, \texttt{/health}};
+  \node[box, right=of srv] (tm) {\texttt{tools\_models.py}\\typed tool outputs};
+  \node[box, below=of srv, fill=green!6] (cli) {LLM client (any MCP host)\\stdio or Streamable HTTP};
+
+  \draw[arr] (site) -- (http);
+  \draw[arr] (http) -- (snap);
+  \draw[arr] (http) -- (parse);
+  \draw[arr] (parse) -- (run);
+  \draw[arr] (run) -- (db);
+  \draw[darr] (models) -- (run);
+  \draw[darr] (dbpy) -- (db);
+  \draw[arr] (db) -- (srv);
+  \draw[darr] (tm) -- (srv);
+  \draw[arr, <->] (srv) -- (cli);
+  \begin{scope}[on background layer]
+    \node[draw, dashed, rounded corners, fit=(http)(parse)(run)(snap), inner sep=3mm, label={[font=\scriptsize]east:ingest (offline)}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{Module diagram. Solid arrows are data flow, dashed arrows are code dependencies.}
+\label{fig:architecture}
+\end{figure}
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Modules of the \texttt{bounmcp} package.}
+\label{tab:modules}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|l|r|X|} \hline
+\textbf{Module} & \textbf{Lines} & \textbf{Responsibility} \\ \hline
+\texttt{models.py} & 126 & Pydantic models for departments, sections, meetings, quotas, prerequisites, catalog courses; the shared course code pattern and normalization \\ \hline
+\texttt{ingest/http.py} & 121 & Paced HTTP client, retries, snapshots, block page detection \\ \hline
+\texttt{ingest/parse\_departments.py} & 18 & Department list (S2) \\ \hline
+\texttt{ingest/text.py} & 12 & Shared cell text helper for the parsers \\ \hline
+\texttt{ingest/parse\_schedule.py} & 198 & Schedule pages (S1): label-based columns, LAB/P.S. rows, slot splitting, term check \\ \hline
+\texttt{ingest/parse\_quota.py} & 63 & Quota pages (S5) \\ \hline
+\texttt{ingest/parse\_prereq.py} & 112 & Prerequisite pages (S4) with malformed HTML \\ \hline
+\texttt{ingest/run.py}, \texttt{cli.py} & 235 & Ingest flows and the \texttt{bounmcp-ingest} command \\ \hline
+\texttt{db.py}, \texttt{schema.sql} & 263 + 99 & Schema, loaders, Turkish-aware normalization, read queries \\ \hline
+\texttt{server.py} & 386 & MCP server, tools, health route, transports \\ \hline
+\texttt{tools\_models.py} & 143 & Output schemas of the tools \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+
+\textbf{Tool design.} All tools follow the same conventions: names start with \texttt{boun\_},
+every argument has a description and an example, the term defaults to the latest ingested term,
+course codes are normalized (\texttt{"cmpe 250"} becomes \texttt{CMPE250}), every tool is
+annotated \texttt{readOnlyHint=true}, \texttt{idempotentHint=true},
+\texttt{openWorldHint=false}, and every tool returns a typed pydantic model so the client
+receives both a JSON schema and structured content. Errors are raised as tool errors that name
+the next step, for example ``\emph{No sections of 'CMPE999' in term 2026/2027-1. Use
+boun\_search\_courses to find the right code, or pass another term.}''
+
+\textbf{Text search.} Turkish names are stored in a folded form (lower case, without
+diacritics, with \texttt{I/İ/ı} handled correctly), so a search for ``ozgur'' finds
+``ÖZGÜR''. The FTS5 index uses the \texttt{unicode61} tokenizer with diacritics removed.
+
+\textbf{Tool catalogue.} Table~\ref{tab:catalogue} summarizes the 31 designed tools; the seven
+in bold are implemented.
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Designed tool catalogue. Implemented tools are in bold.}
+\label{tab:catalogue}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|l|X|} \hline
+\textbf{Group} & \textbf{Tools} \\ \hline
+A. Planning & get\_remaining\_courses, plan\_semester, \textbf{check\_schedule\_conflicts}, \textbf{check\_prerequisites} \\ \hline
+B. Course information & \textbf{search\_courses}, \textbf{get\_course\_details}, \textbf{get\_course\_offering\_history}, \textbf{get\_course\_quota}, get\_syllabus, get\_ects\_catalog, get\_course\_description, get\_elective\_options \\ \hline
+C. People & get\_instructor\_info, get\_advisors, get\_prep\_school\_instructors, find\_contact \\ \hline
+D. Exams & get\_final\_exam, get\_my\_exam\_calendar, get\_excuse\_exams \\ \hline
+E. Rooms & get\_room\_schedule, find\_empty\_room \\ \hline
+F. Calendar, rules & get\_academic\_calendar, search\_regulations, get\_double\_major\_minor\_info, get\_summer\_school, get\_tuition\_fees, list\_programs \\ \hline
+G. Helpers & calculate\_gpa, check\_course\_load, find\_alternative\_sections, get\_graduation\_status \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+In addition, \textbf{boun\_list\_departments} is implemented as a helper that lists the
+department codes of a term.
 
 \section{User Interface Design (if applicable)}
 
+BounMCP has no graphical interface of its own. The user interface is the chat window of the MCP
+client. The server's role in the interface is the quality of the tool names, descriptions and
+outputs, which determine how well the client can use the tools and present the results. Clients
+such as Claude Desktop show each tool call and its result to the user, so the student can see
+which data an answer is based on.
+
+%======================================================================
 \chapter{IMPLEMENTATION AND TESTING}
+
 \section{Implementation}
+
+The project is a Python 3.12 package managed with \texttt{uv}. It provides two commands:
+\texttt{bounmcp} (the MCP server) and \texttt{bounmcp-ingest} (the ingest program). The source
+survey was committed first (\texttt{TOOLS.MD}). The implementation was then developed on a
+feature branch in small commits, each adding one tested component: data models and fixtures, the
+four parsers, the HTTP client, the database, the ingest command and the MCP server, followed by
+a commit that fixed the prerequisite semantics, merged duplicate department pages and hardened
+the ingest and the conflict report. The branch was reviewed in pull request \#1, and the
+improvements from the review were added before it was merged into \texttt{main} on
+9 November 2026.
+
+Several details found during implementation were not visible in the source survey:
+\begin{itemize}
+  \item \textbf{Silent term fallback.} The schedule page returns the current term when the
+        requested term does not exist, with no error. Without the explicit check of the
+        \texttt{Semester} cell, an ingest of a non-existent term would have stored the current
+        term's data under the wrong term.
+  \item \textbf{Shared prefixes.} 83 department pages map to 73 course prefixes, because
+        programs such as thesis and non-thesis master's programs share a prefix. The first
+        version replaced a prefix's sections for each page, so the last page overwrote the
+        others; the fix merges all pages of a prefix first.
+  \item \textbf{Malformed prerequisite pages.} The prerequisite page has unclosed tags and
+        sometimes no outer table, so a DOM parser alone misplaces the inner tables. The parser
+        locates the inner tables with regular expressions on the raw text and decides from
+        their position whether a table holds AND-groups or OR-alternatives.
+  \item \textbf{Ambiguous ``not found''.} A course without prerequisites and a non-existent
+        course produce the same page. The database stores \texttt{found=false}, and the tool
+        tells the client that this does not prove the course has no prerequisites.
+\end{itemize}
+
+Listing~\ref{lst:conflict} shows a real tool result for the schedule of the author's current
+term, computed from the ingested 2026/2027-1 data.
+
+\begin{lstlisting}[caption={Output of \texttt{boun\_check\_schedule\_conflicts} for CMPE443.01, CMPE478.01, CMPE416.01 and CMPE481.01 (abridged).}, label={lst:conflict}]
+{"term": "2026/2027-1", "conflict_hours": 2, "ok": true,
+ "conflicts": [
+  {"a": "CMPE478.01", "b": "CMPE481.01", "day": "M", "slot": 5, "kind_a": "LEC",   "kind_b": "LEC"},
+  {"a": "CMPE443.01", "b": "CMPE481.01", "day": "T", "slot": 6, "kind_a": "LAB 1", "kind_b": "LEC"}],
+ "final_clashes": []}
+\end{lstlisting}
+
+The second conflict involves only LAB group 1 of CMPE443, so a student who chooses LAB group 2
+avoids it. Listing~\ref{lst:prereq} shows the prerequisite checker on MATH202 for a student who
+has passed only MATH101: the first row is satisfied, the second is not.
+
+\begin{lstlisting}[caption={Output of \texttt{boun\_check\_prerequisites} for MATH202 with \texttt{taken=[MATH101]}.}, label={lst:prereq}]
+{"code": "MATH202", "found": true,
+ "groups": [["MATH101", "MATH131"], ["MATH201", "MATH221"]],
+ "satisfied": false, "missing": ["MATH201"], "note": "course prerequisites not satisfied"}
+\end{lstlisting}
+
 \section{Testing}
-\section{Deployment}
-Deployment diagram, building instructions, docker/kubernetes, readme, system manual and user manual
 
-\chapter{RESULTS}
+The test suite has 61 tests in 824 lines (Table~\ref{tab:tests}) and runs in about 1.3 seconds.
+All 61 tests pass on the \texttt{main} branch. Tests use 17 fixture files saved from the live site, so they run offline
+and also document the page formats. The HTTP client is tested with a mock transport and an
+injected sleep function, so the pacing and retry logic is tested without real waiting. The
+server tests build a small database from the fixtures and call every tool through an in-memory
+MCP client, which also checks that the server advertises exactly the expected tools with their
+schemas.
 
-\chapter{CONCLUSION}
-
-Citation examples: \cite{conference1}, \cite{article1}, \cite{book1}, \cite{mit}. Footnote example\footnote{More details: {\url{https://www.cmpe.boun.edu.tr/}}}. Referring to figures and tables: Figure \ref{fig:boun}. Table \ref{table:shortTable}.
-
-\begin{figure}[h!]
-\centering
-\includegraphics[width=0.4\textwidth]{figures/bu-logo.png}
-\caption{Figure caption}
-\label{fig:boun}
-\end{figure}
-
-\begin{table}[thbp]
-\vskip\baselineskip 
-\caption[Sample table]{Table caption.}
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Test suite.}
+\label{tab:tests}
 \begin{center}
-\begin{tabular}{|c|c|c|} \hline
- & \textbf{Header 1}& \textbf{Header 2}\\\hline
-\textbf{Row 1} & 100  & 300 \\\hline
-\textbf{Row 2} & 200  & 400 \\\hline
-\end{tabular}
-\label{table:shortTable}
+\small
+\begin{tabularx}{\textwidth}{|l|c|X|} \hline
+\textbf{Test file} & \textbf{Tests} & \textbf{What is tested} \\ \hline
+\texttt{test\_parse\_schedule.py} & 10 & Slot and day splitting (incl.\ 2-digit slots), current-term page, LAB rows without rooms, past-term layout without the Quota column, TBA rows, term fallback, empty page \\ \hline
+\texttt{test\_parse\_prereq.py} & 5 & Two AND-rows (MATH202), padded codes (EE212), explicit alternatives (PHYS201), conditions (MATH338), not-found page \\ \hline
+\texttt{test\_parse\_quota.py} & 4 & Consent, ``open only for'' and overflow rows, mixed rows, not-found page \\ \hline
+\texttt{test\_parse\_departments.py} & 1 & Department list \\ \hline
+\texttt{test\_models.py} & 5 & Code normalization and splitting, decimal parsing, quota row values, minimal section \\ \hline
+\texttt{test\_http.py} & 9 & Pacing, retry on 5xx, no retry on 4xx, block page, cp1254 decoding, User-Agent, JSON 404, snapshots, parameter builders \\ \hline
+\texttt{test\_db.py} & 8 & Turkish folding, round trips of every table, idempotent replace, a section moving between department pages, full-text search, latest term and history \\ \hline
+\texttt{test\_ingest\_run.py} & 10 & Ingest flows on a mock site: filters, merging shared prefixes, fallbacks, one broken department not aborting the run, malformed term, catalog pagination, deterministic and Turkish-aware snapshot names \\ \hline
+\texttt{test\_server\_tools.py} & 9 & Every MCP tool end-to-end, actionable error messages, tool list and read-only annotations \\ \hline
+\textbf{Total} & \textbf{61} & \\ \hline
+\end{tabularx}
 \end{center}
 \end{table}
+
+\section{Deployment}
+
+The server runs locally for a single student, or as an HTTP service for many.
+Figure~\ref{fig:deploy} shows both options.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=6mm and 10mm]
+  \node[box, minimum width=40mm] (cl) {LLM client (MCP host)};
+  \node[box, below=of cl, minimum width=40mm] (srv1) {\texttt{bounmcp} (stdio)};
+  \node[store, below=of srv1] (db1) {\texttt{boun.sqlite}};
+  \node[draw, dashed, fit=(cl)(srv1)(db1), inner sep=3mm, label={[font=\scriptsize]above:Student laptop}] (lap) {};
+  \node[box, right=30mm of srv1, minimum width=40mm] (srv2) {\texttt{bounmcp.server http}\\(Streamable HTTP)};
+  \node[store, below=of srv2] (db2) {\texttt{boun.sqlite}};
+  \node[box, above=of srv2, minimum width=40mm] (ing) {\texttt{bounmcp-ingest}\\(start of term, add/drop)};
+  \node[draw, dashed, fit=(ing)(srv2)(db2), inner sep=3mm, label={[font=\scriptsize]above:Server (planned)}] (srvbox) {};
+  \draw[arr, <->] (cl) -- (srv1);
+  \draw[arr] (srv1) -- (db1);
+  \draw[arr] (srv2) -- (db2);
+  \draw[arr] (ing.east) -- ++(4mm,0) |- (db2.east);
+  \draw[arr, <->, dashed] (cl.east) -- node[below, sloped, font=\scriptsize, pos=0.55]{HTTPS} (srv2.west);
+\end{tikzpicture}
+\caption{Deployment options: local stdio (current) and a shared HTTP server (planned).}
+\label{fig:deploy}
+\end{figure}
+
+\textbf{Building and running.}
+\begin{lstlisting}
+uv sync                                     # install dependencies
+uv run pytest                               # run the test suite
+uv run bounmcp-ingest schedule --term 2026/2027-1 --quotas --prereqs
+uv run bounmcp-ingest catalog               # course catalog
+uv run bounmcp                              # MCP server on stdio
+uv run python -m bounmcp.server http        # MCP server over HTTP on $PORT (/mcp, /health)
+\end{lstlisting}
+For local use, the repository contains a \texttt{.mcp.json} file that registers the server with
+the MCP client. The database path is configured with \texttt{BOUNMCP\_DB}, and the allowed host
+names of the HTTP server with \texttt{BOUNMCP\_ALLOWED\_HOSTS} (DNS rebinding protection). A
+Docker image and a user manual are planned for the final report.
+
+%======================================================================
+\chapter{RESULTS}
+\label{ch:results}
+
+A full ingest of the 2026/2027 Fall term was run on 6--8 November 2026 with quotas and
+prerequisites, followed by a catalog ingest. Table~\ref{tab:ingest} summarizes the result.
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Result of the full ingest of 2026/2027-1.}
+\label{tab:ingest}
+\begin{center}
+\small
+\begin{tabular}{|l|r|} \hline
+\textbf{Quantity} & \textbf{Value} \\ \hline
+Department pages (prefixes) & 83 (73) \\ \hline
+Department pages with no sections this term & 13 \\ \hline
+Sections & 2,859 \\ \hline
+Distinct courses & 1,399 \\ \hline
+Meetings (lecture / LAB / P.S.) & 5,505 (5,120 / 294 / 91) \\ \hline
+Sections with a final exam date & 1,256 \\ \hline
+Quota snapshots & 2,877 \\ \hline
+\quad sections requiring instructor consent for some group & 1,732 \\ \hline
+\quad sections open only to certain departments & 166 \\ \hline
+Prerequisite pages fetched & 1,399 \\ \hline
+\quad courses with prerequisite data & 368 \\ \hline
+\quad with AND-groups / alternatives / corequisites / conditions & 276 / 8 / 9 / 202 \\ \hline
+Catalog courses & 11,337 \\ \hline
+Parser errors / term fallbacks & 0 / 0 \\ \hline
+Sections with warnings & 8 \\ \hline
+Raw snapshots & 4,456 files, 24 MB \\ \hline
+Database size & 3.1 MB \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+The ingest finished with no parser errors and no term fallbacks, and the server's block page was
+never returned. All 8 warnings are cases where the number of rooms on the page differs from the
+number of meetings (for example PHYS331 has 2 rooms for 5 meetings); the meetings are stored and
+the rooms are attached in order. No hour string remained ambiguous after the splitting rule.
+The 13 empty department pages belong to programs that offer no courses this term (for example
+Automotive Engineering and Mechatronics Engineering), which was checked manually.
+
+\textbf{Response time.} Each of the seven tools was called through an in-process MCP client on
+the full database. Calls took between 2 and 12~ms, except the first full-text search, which took
+32~ms including warm-up. This is well below the 200~ms target.
+
+\textbf{Observations.} Running the tools on real data exposed two limitations that will be
+addressed next:
+\begin{itemize}
+  \item Only one term is ingested so far, so \texttt{get\_course\_offering\_history} reports
+        CMPE443 as ``fall only'' from a single data point. The historical backfill is planned
+        (about 83 requests per term), and the pattern will only be reported when at least
+        two years of data are available.
+  \item The quota tool returns the current enrolment counts that were on the page at the
+        time of the snapshot. These numbers change during registration, so the output will mark
+        them clearly as a snapshot, or they will be dropped as planned in the design.
+\end{itemize}
+The end-to-end evaluation with a question set (success criterion 3) has not been done yet and
+is planned for December.
+
+%======================================================================
+\chapter{CONCLUSION}
+
+In the first half of the term we surveyed the public data sources of Boğaziçi's registration
+system, designed a database and a catalogue of 31 MCP tools, and implemented a tested ingest
+pipeline and the first seven read-only tools. A full ingest of the current term collected
+2,859 sections, 5,505 meetings, 2,877 quota snapshots, the prerequisites of 1,399 courses and
+11,337 catalog entries without a single parser error, and every tool answers in milliseconds
+from the local database. The tools already answer the most common registration questions:
+searching for courses, listing sections and times, checking conflicts and prerequisites, and
+checking quotas and restrictions.
+
+The remaining work until the final report is
+(i) a historical backfill so that offering patterns are meaningful,
+(ii) the two main planning tools, \texttt{get\_remaining\_courses} (which needs curricula of at
+least three departments) and \texttt{plan\_semester} (backtracking over sections with quota and
+prerequisite filters),
+(iii) final exams, advisors and the academic calendar,
+(iv) an evaluation on at least 50 student questions with and without BounMCP, and
+(v) an HTTP deployment, documentation, the poster and the video.
 
 \bibliographystyle{styles/fbe_tez_v11}
 \bibliography{references}
 
-\appendix	
-\chapter{SAMPLE APPENDIX}
-Contents of the appendix.
+\appendix
+\chapter{EXAMPLE TOOL SCHEMA}
+
+The MCP client receives the following description of the conflict checker when it lists the
+server's tools (input schema shown, output schema omitted).
+
+\begin{lstlisting}
+name: boun_check_schedule_conflicts
+title: Check schedule conflicts
+description: Count weekly time-slot overlaps and final exam clashes between the
+  given sections. Lectures and every LAB / PS group are included (a student
+  attends one group, so a clash marked 'LAB 2' may be avoidable by choosing
+  another group). Advisors normally allow at most 2 conflicting hours.
+annotations: readOnlyHint=true, idempotentHint=true, openWorldHint=false
+inputSchema:
+  sections: array of string, 2..12 items,
+            "Section references like ['CMPE250.01', 'MATH201.02']"   (required)
+  term:     string or null,
+            "Term like '2026/2027-1'; defaults to the latest ingested term"
+\end{lstlisting}
 
 \end{document}
