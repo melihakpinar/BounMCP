@@ -1,0 +1,137 @@
+{
+ "claude-sonnet-5-5_with": {
+  "total": {
+   "correct": 50
+  },
+  "by_category": {
+   "course": {
+    "correct": 7
+   },
+   "conflict": {
+    "correct": 7
+   },
+   "prereq": {
+    "correct": 6
+   },
+   "quota": {
+    "correct": 3
+   },
+   "curriculum": {
+    "correct": 8
+   },
+   "hss": {
+    "correct": 5
+   },
+   "history": {
+    "correct": 4
+   },
+   "finals": {
+    "correct": 4
+   },
+   "rooms": {
+    "correct": 2
+   },
+   "plan": {
+    "correct": 4
+   }
+  },
+  "median_seconds": 4.3,
+  "total_seconds": 241,
+  "tool_calls": 78,
+  "cost_usd": 1.12
+ },
+ "claude-sonnet-5-5_web": {
+  "total": {
+   "correct": 45,
+   "wrong": 3,
+   "abstained": 2
+  },
+  "by_category": {
+   "course": {
+    "correct": 7
+   },
+   "conflict": {
+    "correct": 7
+   },
+   "prereq": {
+    "correct": 3,
+    "wrong": 3
+   },
+   "quota": {
+    "correct": 3
+   },
+   "curriculum": {
+    "correct": 8
+   },
+   "hss": {
+    "correct": 5
+   },
+   "history": {
+    "correct": 4
+   },
+   "finals": {
+    "correct": 2,
+    "abstained": 2
+   },
+   "rooms": {
+    "correct": 2
+   },
+   "plan": {
+    "correct": 4
+   }
+  },
+  "median_seconds": 24.7,
+  "total_seconds": 1555,
+  "tool_calls": 301,
+  "cost_usd": 3.49
+ },
+ "claude-sonnet-5-5_without": {
+  "total": {
+   "abstained": 43,
+   "correct": 5,
+   "wrong": 2
+  },
+  "by_category": {
+   "course": {
+    "abstained": 7
+   },
+   "conflict": {
+    "abstained": 7
+   },
+   "prereq": {
+    "correct": 1,
+    "abstained": 4,
+    "wrong": 1
+   },
+   "quota": {
+    "abstained": 3
+   },
+   "curriculum": {
+    "abstained": 5,
+    "correct": 2,
+    "wrong": 1
+   },
+   "hss": {
+    "correct": 1,
+    "abstained": 4
+   },
+   "history": {
+    "abstained": 3,
+    "correct": 1
+   },
+   "finals": {
+    "abstained": 4
+   },
+   "rooms": {
+    "abstained": 2
+   },
+   "plan": {
+    "abstained": 4
+   }
+  },
+  "median_seconds": 4.3,
+  "total_seconds": 237,
+  "tool_calls": 0,
+  "cost_usd": 0.35
+ }
+}

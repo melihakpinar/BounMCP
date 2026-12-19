@@ -1,0 +1,605 @@
+[
+ {
+  "id": 1,
+  "category": "course",
+  "question": "Bu dönem CMPE250'yi hangi hoca veriyor?",
+  "format": "ad soyad",
+  "kind": "name",
+  "answer": "BAHRİ ATAY ÖZGÖVDE"
+ },
+ {
+  "id": 2,
+  "category": "course",
+  "question": "Bilgisayar mühendisliği (CMPE) bölümünün bu dönemki 'yapay öğrenme' dersini kim veriyor?",
+  "format": "ad soyad",
+  "kind": "name",
+  "answer": "İNCİ MELİHA BAYTAŞ"
+ },
+ {
+  "id": 3,
+  "category": "course",
+  "question": "How many ECTS is CMPE481 this term?",
+  "format": "one number",
+  "kind": "number",
+  "answer": 10.0
+ },
+ {
+  "id": 4,
+  "category": "course",
+  "question": "How many sections of MATH201 are offered this term?",
+  "format": "one number",
+  "kind": "number",
+  "answer": 4
+ },
+ {
+  "id": 5,
+  "category": "course",
+  "question": "CMPE350 bu dönem açıldı mı?",
+  "format": "EVET veya HAYIR",
+  "kind": "yesno",
+  "answer": false
+ },
+ {
+  "id": 6,
+  "category": "course",
+  "question": "CMPE344'ün Salı günkü dersi hangi sınıfta?",
+  "format": "sınıf kodu, örn. BM A2",
+  "kind": "text",
+  "answer": "NH 301"
+ },
+ {
+  "id": 7,
+  "category": "course",
+  "question": "CMPE322 derslerinin gün ve başlangıç saatleri neler?",
+  "format": "virgülle ayrılmış, her ders saati ayrı: örn. M 09:00, M 10:00, Th 13:00",
+  "kind": "set",
+  "answer": [
+   "Th 09:00",
+   "Th 10:00",
+   "T 14:00"
+  ]
+ },
+ {
+  "id": 8,
+  "category": "conflict",
+  "question": "CMPE250.01 ile IE310.01 haftada kaç saat çakışıyor?",
+  "format": "tek sayı",
+  "kind": "number",
+  "answer": 2
+ },
+ {
+  "id": 9,
+  "category": "conflict",
+  "question": "How many hours per week do CMPE362.01 and IE310.01 overlap?",
+  "format": "one number",
+  "kind": "number",
+  "answer": 1
+ },
+ {
+  "id": 10,
+  "category": "conflict",
+  "question": "CMPE443.01 ve CMPE481.01'i birlikte alacağım. Hiç çakışma olmaması için CMPE443'ün hangi LAB grubunu seçmeliyim?",
+  "format": "tek sayı",
+  "kind": "number",
+  "answer": 2
+ },
+ {
+  "id": 11,
+  "category": "conflict",
+  "question": "CMPE443.01 ile ED211.01'i birlikte alırsam, en uygun lab grubunu seçsem bile en az kaç saat çakışma olur?",
+  "format": "tek sayı",
+  "kind": "number",
+  "answer": 1
+ },
+ {
+  "id": 12,
+  "category": "conflict",
+  "question": "If I take CMPE443.01, CMPE344.01, CMPE362.01 and IE310.01 and choose the best lab groups, what is the minimum number of conflicting hours per week?",
+  "format": "one number",
+  "kind": "number",
+  "answer": 2
+ },
+ {
+  "id": 13,
+  "category": "conflict",
+  "question": "CMPE220.02 alıyorum. Bununla çakışmayan MATH102 section'ları hangileri?",
+  "format": "virgülle ayrılmış section'lar, örn. MATH102.01",
+  "kind": "set",
+  "answer": [
+   "MATH102.02"
+  ]
+ },
+ {
+  "id": 14,
+  "category": "conflict",
+  "question": "CMPE344.01 ve CMPE462.01 ders programında çakışıyor mu?",
+  "format": "EVET veya HAYIR",
+  "kind": "yesno",
+  "answer": true
+ },
+ {
+  "id": 15,
+  "category": "prereq",
+  "question": "Sadece MATH101'i geçtim. Kayıt sistemine göre MATH202'yi alabilir miyim?",
+  "format": "EVET veya HAYIR",
+  "kind": "yesno",
+  "answer": false
+ },
+ {
+  "id": 16,
+  "category": "prereq",
+  "question": "I passed MATH101 and MATH201. Do I satisfy the course prerequisites of MATH202?",
+  "format": "YES or NO",
+  "kind": "yesno",
+  "answer": true
+ },
+ {
+  "id": 17,
+  "category": "prereq",
+  "question": "Kayıt sistemine göre CMPE250'nin ön koşulunu hangi dersler (herhangi biri) sağlar?",
+  "format": "virgülle ayrılmış ders kodları, örn. CMPE150, MATH101",
+  "kind": "set",
+  "answer": [
+   "CMPE160",
+   "CMPE210",
+   "IE201"
+  ]
+ },
+ {
+  "id": 18,
+  "category": "prereq",
+  "question": "CMPE343'ü geçtim ama IE256, MATH343 ya da MATH344 almadım. Kayıt sistemindeki IE306 ön koşulunu sağlıyor muyum?",
+  "format": "EVET veya HAYIR",
+  "kind": "yesno",
+  "answer": false
+ },
+ {
+  "id": 19,
+  "category": "prereq",
+  "question": "I passed PSY111 but not PSY101. Do I meet the prerequisite of PSY241?",
+  "format": "YES or NO",
+  "kind": "yesno",
+  "answer": true
+ },
+ {
+  "id": 20,
+  "category": "prereq",
+  "question": "CMPE462'yi almak için hocanın onayı (consent) gerekiyor mu?",
+  "format": "EVET veya HAYIR",
+  "kind": "yesno",
+  "answer": true
+ },
+ {
+  "id": 21,
+  "category": "quota",
+  "question": "CMPE322.01'de bilgisayar mühendisliği lisans öğrencileri için kontenjan kaç?",
+  "format": "tek sayı",
+  "kind": "number",
+  "answer": 120
+ },
+ {
+  "id": 22,
+  "category": "quota",
+  "question": "HIST105.01'de bilgisayar mühendisliği bölümüne kota ayrılmış mı?",
+  "format": "EVET veya HAYIR",
+  "kind": "yesno",
+  "answer": false
+ },
+ {
+  "id": 23,
+  "category": "quota",
+  "question": "Which EC101 section gives a quota specifically to the Computer Engineering department?",
+  "format": "section, e.g. CMPE150.02",
+  "kind": "set",
+  "answer": [
+   "EC101.05"
+  ]
+ },
+ {
+  "id": 24,
+  "category": "curriculum",
+  "question": "CMPE'nin 2025 müfredatında 4. dönemdeki seçmeli olmayan (kodu belli) dersler neler?",
+  "format": "virgülle ayrılmış ders kodları, örn. CMPE150, MATH101",
+  "kind": "set",
+  "answer": [
+   "MATH202",
+   "EE212",
+   "CMPE222",
+   "CMPE244",
+   "TK222"
+  ]
+ },
+ {
+  "id": 25,
+  "category": "curriculum",
+  "question": "CMPE 2025 müfredatında toplam kaç HSS seçmelisi var?",
+  "format": "tek sayı",
+  "kind": "number",
+  "answer": 2
+ },
+ {
+  "id": 26,
+  "category": "curriculum",
+  "question": "In the pre-2025 CMPE curriculum, which two courses does CMPE354 replace?",
+  "format": "comma-separated course codes",
+  "kind": "set",
+  "answer": [
+   "CMPE352",
+   "CMPE451"
+  ]
+ },
+ {
+  "id": 27,
+  "category": "curriculum",
+  "question": "Eski (2025 öncesi) CMPE müfredatındaki tamamlayıcı (CC) seçmelilerin en az kaçı CMPE kodlu olmalı?",
+  "format": "tek sayı",
+  "kind": "number",
+  "answer": 3
+ },
+ {
+  "id": 28,
+  "category": "curriculum",
+  "question": "EE310, CMPE öğrencileri için tamamlayıcı (complementary) seçmeli olarak sayılır mı?",
+  "format": "EVET veya HAYIR",
+  "kind": "yesno",
+  "answer": false
+ },
+ {
+  "id": 29,
+  "category": "curriculum",
+  "question": "Can BIO333 (Biochemistry Laboratory) count as a science elective in the CMPE 2025 curriculum?",
+  "format": "YES or NO",
+  "kind": "yesno",
+  "answer": false
+ },
+ {
+  "id": 30,
+  "category": "curriculum",
+  "question": "2025 öncesi CMPE müfredatındayım. Geçtiğim dersler: MATH101, MATH102, PHYS121, PHYS201, PHYS202, CHEM105, CMPE150, CMPE160, CMPE220, CMPE230, CMPE240, CMPE250, CMPE260, EC101, EC102, MATH201, MATH202, EE210, EE212, TK221, TK222, CMPE300, CMPE322, CMPE343, HTR311, HTR312, PSY101. Kodu belli zorunlu derslerden hangileri kaldı? (Müfredattaki asıl kodları yaz, yerlerine geçen yeni dersleri değil.)",
+  "format": "virgülle ayrılmış ders kodları, örn. CMPE150, MATH101",
+  "kind": "set",
+  "answer": [
+   "CMPE344",
+   "IE310",
+   "CMPE321",
+   "CMPE350",
+   "CMPE352",
+   "CMPE362",
+   "IE306",
+   "CMPE443",
+   "CMPE451",
+   "CMPE492"
+  ]
+ },
+ {
+  "id": 31,
+  "category": "curriculum",
+  "question": "I follow the pre-2025 CMPE curriculum and passed: MATH101, MATH102, PHYS121, PHYS201, PHYS202, CHEM105, CMPE150, CMPE160, CMPE220, CMPE230, CMPE240, CMPE250, CMPE260, EC101, EC102, MATH201, MATH202, EE210, EE212, TK221, TK222, CMPE300, CMPE322, CMPE343, HTR311, HTR312, PSY101. How many HSS electives do I still need?",
+  "format": "one number",
+  "kind": "number",
+  "answer": 1
+ },
+ {
+  "id": 32,
+  "category": "hss",
+  "question": "PHIL131 üniversitenin HSS listesinde var mı?",
+  "format": "EVET veya HAYIR",
+  "kind": "yesno",
+  "answer": true
+ },
+ {
+  "id": 33,
+  "category": "hss",
+  "question": "Bu dönem açılan ve HSS listesinde olan, Japon animasyonu hakkındaki dersin kodu ne?",
+  "format": "ders kodu",
+  "kind": "set",
+  "answer": [
+   "FILM431"
+  ]
+ },
+ {
+  "id": 34,
+  "category": "hss",
+  "question": "Which courses with a LAW code are on the HSS list and offered this term?",
+  "format": "comma-separated course codes",
+  "kind": "set",
+  "answer": [
+   "LAW101",
+   "LAW103",
+   "LAW207",
+   "LAW208",
+   "LAW209"
+  ]
+ },
+ {
+  "id": 35,
+  "category": "hss",
+  "question": "CMPE öğrencisiyim, bu dönem CMPE443.01 alıyorum. Onunla çakışmayan, final sınavı aynı saatte olmayan ve benim bölümüme kapalı olmayan bir HSS dersi (section) öner.",
+  "format": "section, örn. CMPE150.02",
+  "kind": "any",
+  "answer": [
+   "AD409.02",
+   "AE221.01",
+   "AE221.02",
+   "AE221.04",
+   "AE221.05",
+   "AE221.06",
+   "AE221.07",
+   "AE221.08",
+   "AE221.09",
+   "AE261.01",
+   "CL207.01",
+   "CL452.01",
+   "CL484.01",
+   "ED203.01",
+   "EL201.01",
+   "EL303.01",
+   "ENGL105.01",
+   "ENGL105.02",
+   "ESC301.02",
+   "ESC301.03",
+   "FA484.01",
+   "FA490.01",
+   "FA49O.01",
+   "FA49W.01",
+   "FILM302.01",
+   "FILM325.01",
+   "FILM431.01",
+   "FILM436.01",
+   "FILM437.01",
+   "FILM48C.01",
+   "HIST203.01",
+   "HIST221.01",
+   "HIST241.01",
+   "HIST320.01",
+   "HIST321.01",
+   "HIST408.01",
+   "HIST431.01",
+   "HIST433.01",
+   "HIST443.01",
+   "HIST49U.01",
+   "HIST49W.01",
+   "HUM101.03",
+   "HUM101.04",
+   "HUM101.06",
+   "HUM101.07",
+   "HUM101.08",
+   "HUM101.09",
+   "HUM101.10",
+   "INTT48E.01",
+   "LAW101.01",
+   "LAW101.06",
+   "LAW101.07",
+   "LAW208.01",
+   "LING487.01",
+   "PHIL101.01",
+   "PHIL101.02",
+   "PHIL105.01",
+   "PHIL111.01",
+   "PHIL131.01",
+   "PHIL273.01",
+   "PHIL313.01",
+   "PHIL341.01",
+   "PHIL372.01",
+   "PSY101.01",
+   "PSY101.03",
+   "PSY251.01",
+   "PSY304.01",
+   "PSY304.02",
+   "PSY327.01",
+   "PSY49P.01",
+   "SOC221.01",
+   "SOC281.01",
+   "SOC340.01",
+   "SOC371.01",
+   "SOC375.01",
+   "SOC480.01",
+   "SOC504.01",
+   "SOC553.01",
+   "STS301.01",
+   "STS421.01",
+   "TKL311.01",
+   "TKL409.01",
+   "TKL48E.01",
+   "TRM107.01"
+  ]
+ },
+ {
+  "id": 36,
+  "category": "hss",
+  "question": "I'm a CMPE student taking CMPE322.01, CMPE343.01 and IE310.01. Suggest one HSS section that adds no conflict, has no final at the same time as these, and is open to my department.",
+  "format": "section, e.g. CMPE150.02",
+  "kind": "any",
+  "answer": [
+   "AD409.02",
+   "AE221.03",
+   "AE221.05",
+   "AE221.06",
+   "AE221.07",
+   "AE221.09",
+   "CL484.01",
+   "CL488.01",
+   "EC101.05",
+   "ED203.01",
+   "ED206.01",
+   "ESC307.01",
+   "FA490.01",
+   "FA49O.01",
+   "FA49W.01",
+   "FILM325.01",
+   "FILM429.01",
+   "FILM436.01",
+   "HIST221.01",
+   "HIST235.01",
+   "HIST321.01",
+   "HIST333.01",
+   "HIST343.01",
+   "HIST443.01",
+   "HIST449.01",
+   "HUM101.02",
+   "HUM101.07",
+   "HUM101.09",
+   "HUM101.10",
+   "LAW101.01",
+   "LAW101.08",
+   "LIT325.01",
+   "PHIL101.01",
+   "PHIL101.02",
+   "PHIL131.02",
+   "PHIL213.01",
+   "PHIL354.01",
+   "PSY101.03",
+   "PSY241.01",
+   "PSY49P.01",
+   "SOC221.01",
+   "SOC371.01",
+   "SOC435.01",
+   "SOC553.01",
+   "SOC563.01",
+   "STS301.01",
+   "STS421.01",
+   "TKL309.01",
+   "TKL409.01",
+   "TRM101.01"
+  ]
+ },
+ {
+  "id": 37,
+  "category": "history",
+  "question": "2022/2023 güz döneminde CMPE250'yi kim verdi?",
+  "format": "ad soyad",
+  "kind": "name",
+  "answer": "ÖZLEM DURMAZ İNCEL"
+ },
+ {
+  "id": 38,
+  "category": "history",
+  "question": "In which season is CMPE443 normally offered?",
+  "format": "FALL, SPRING or BOTH",
+  "kind": "text",
+  "answer": "FALL"
+ },
+ {
+  "id": 39,
+  "category": "history",
+  "question": "CMPE350 en son hangi dönemde açıldı?",
+  "format": "dönem, örn. 2023/2024-1 (1 güz, 2 bahar)",
+  "kind": "text",
+  "answer": "2025/2026-2"
+ },
+ {
+  "id": 40,
+  "category": "history",
+  "question": "How many different people taught CMPE300 from 2020/2021 fall up to and including this term?",
+  "format": "one number",
+  "kind": "number",
+  "answer": 1
+ },
+ {
+  "id": 41,
+  "category": "finals",
+  "question": "CMPE322 finali hangi tarihte?",
+  "format": "YYYY-AA-GG",
+  "kind": "text",
+  "answer": "2026-12-18"
+ },
+ {
+  "id": 42,
+  "category": "finals",
+  "question": "What time does the CMPE443 final start?",
+  "format": "HH:MM",
+  "kind": "text",
+  "answer": "12:00"
+ },
+ {
+  "id": 43,
+  "category": "finals",
+  "question": "CMPE250 finali hangi salonda ya da salonlarda?",
+  "format": "virgülle ayrılmış salonlar",
+  "kind": "rooms",
+  "answer": [
+   "NH301,304,305"
+  ]
+ },
+ {
+  "id": 44,
+  "category": "finals",
+  "question": "CMPE362.01, CMPE322.01, CMPE343.01, IE310.01 alıyorum. Hangi gün iki finalim var?",
+  "format": "YYYY-AA-GG",
+  "kind": "text",
+  "answer": "2026-12-18"
+ },
+ {
+  "id": 45,
+  "category": "rooms",
+  "question": "Pazartesi 09:00'da BM A2'de hangi section'ın dersi var?",
+  "format": "section, örn. CMPE150.02",
+  "kind": "set",
+  "answer": [
+   "CMPE101.01"
+  ]
+ },
+ {
+  "id": 46,
+  "category": "rooms",
+  "question": "Which NH classroom has no class on Tuesday from 14:00 to 16:00? Name one.",
+  "format": "room code, e.g. BM A2",
+  "kind": "any",
+  "answer": [
+   "NH 202",
+   "NH 203",
+   "NH 403"
+  ]
+ },
+ {
+  "id": 47,
+  "category": "plan",
+  "question": "Birinci sınıf CMPE öğrencisiyim. MATH101, PHYS121, CHEM105, CMPE101 ve EC101 için çakışmasız bir program yap (kotası bölümüme açık section'lardan).",
+  "format": "virgülle ayrılmış 5 section",
+  "kind": "plan",
+  "answer": {
+   "courses": [
+    "MATH101",
+    "PHYS121",
+    "CHEM105",
+    "CMPE101",
+    "EC101"
+   ],
+   "max_hours": 0
+  }
+ },
+ {
+  "id": 48,
+  "category": "plan",
+  "question": "Cuma günüm tamamen boş olsun istiyorum. MATH101, PHYS121, CHEM105, CMPE101, EC101 derslerinden hangisi bu yüzden alınamaz?",
+  "format": "ders kodu",
+  "kind": "set",
+  "answer": [
+   "CMPE101"
+  ]
+ },
+ {
+  "id": 49,
+  "category": "plan",
+  "question": "I'm a CMPE student. Give me one section each for CMPE220, MATH201, EE210 and PHYS201 with no time conflicts.",
+  "format": "4 comma-separated sections",
+  "kind": "plan",
+  "answer": {
+   "courses": [
+    "CMPE220",
+    "MATH201",
+    "EE210",
+    "PHYS201"
+   ],
+   "max_hours": 0
+  }
+ },
+ {
+  "id": 50,
+  "category": "plan",
+  "question": "CMPE443.01'i almak zorundayım, CMPE250, IE310 ve MATH202'den de birer section istiyorum. En az çakışmalı programda haftada kaç saat çakışma olur?",
+  "format": "tek sayı",
+  "kind": "number",
+  "answer": 3
+ }
+]
