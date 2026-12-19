@@ -1,0 +1,177 @@
+% BounMCP poster, A0 landscape (1189 x 841 mm). Build: xelatex poster.tex
+% Minimum sizes asked by the CMPE 492 poster guide: title 85 pt, subheadings 36 pt, body 24 pt, captions 18 pt.
+\documentclass{article}
+\usepackage[paperwidth=1189mm,paperheight=841mm,margin=0mm]{geometry}
+\usepackage{fontspec}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,arrows.meta,patterns}
+\setmainfont{Helvetica Neue}[BoldFont={Helvetica Neue Bold},ItalicFont={Helvetica Neue Italic}]
+\newfontfamily\mono{Menlo}[Scale=0.86]
+\newfontfamily\symf{Arial Unicode MS}
+\newcommand{\sym}[1]{{\symf #1}}
+\pagestyle{empty}\parindent0pt\frenchspacing\hyphenpenalty=10000\exhyphenpenalty=10000
+
+% Boğaziçi corporate colours (identity guide 2020) and three chart roles
+\definecolor{navy}{HTML}{1E4A8B}
+\definecolor{sky}{HTML}{8CC8EA}
+\definecolor{ink}{HTML}{16202E}
+\definecolor{muted}{HTML}{55606E}
+\definecolor{paper}{HTML}{F3F6FA}
+\definecolor{rule}{HTML}{C9D3DF}
+\definecolor{unknown}{HTML}{B4BDC9}
+\definecolor{wrong}{HTML}{D9542B}
+\definecolor{hss}{HTML}{2E8B74}
+\definecolor{c344}{HTML}{5B6FB5}
+
+\newcommand{\fs}[2]{\fontsize{#1}{#2}\selectfont}
+\newcommand{\body}{\fs{38}{50}\color{ink}}
+\newcommand{\capt}{\fs{25}{32}\color{muted}}
+\newcommand{\head}[1]{{\fs{60}{66}\bfseries\color{navy}#1\par}\vspace{7mm}}
+\newcommand{\pt}[1]{\par\hangindent=14mm\hangafter=1\makebox[14mm][l]{\color{sky}\rule[0.8mm]{6.5mm}{6.5mm}}#1\par\vspace{5mm}}
+\newcommand{\tool}[1]{{\mono #1}}
+
+% ---------------------------------------------------------------- figures
+\newsavebox\pipeline
+\sbox\pipeline{\begin{tikzpicture}[x=1mm,y=1mm,
+    st/.style={draw=navy,line width=1.4pt,rounded corners=3mm,minimum width=326mm,minimum height=31mm,align=center,font=\fs{33}{38}\color{ink},fill=white},
+    ar/.style={-{Triangle[length=6mm,width=8mm]},line width=2.8pt,navy}]
+  \node[st,fill=paper] (a) at (0,0) {\textbf{Public university pages}\\{\fs{24}{28}\color{muted} schedule · quotas · prerequisites · exams · curriculum · HSS list}};
+  \node[st] (b) at (0,-43) {\textbf{Ingest}, offline\\{\fs{24}{28}\color{muted} at most 1 request per second · stops if blocked}};
+  \node[st] (c) at (0,-86) {\textbf{SQLite database}\\{\fs{24}{28}\color{muted} 13 terms · 39,918 sections · Turkish and English search}};
+  \node[st,fill=navy,draw=navy] (d) at (0,-129) {\color{white}\textbf{19 read-only MCP tools}\\{\fs{24}{28}\color{white} typed results · every call under 200 ms}};
+  \node[st,fill=paper,minimum height=22mm] (e) at (0,-167.5) {\textbf{Any MCP client} (the LLM) \;\sym{→}\; \textbf{student}};
+  \foreach \u/\v in {a/b,b/c,c/d,d/e} \draw[ar] (\u) -- (\v);
+\end{tikzpicture}}
+
+\newcommand{\tile}[3]{\node[fill=paper,rounded corners=3mm,minimum width=104mm,minimum height=50mm,align=center] at (#1)
+  {{\fs{58}{62}\bfseries\color{navy}#2}\\[1.5mm]{\fs{25}{29}\color{muted}#3}};}
+\newsavebox\tiles
+\sbox\tiles{\begin{tikzpicture}[x=1mm,y=1mm]
+  \tile{0,0}{13}{terms since 2020}\tile{111,0}{39,918}{course sections}\tile{222,0}{487}{HSS electives}
+  \tile{0,-58}{1,078}{final exam slots}\tile{111,-58}{19}{MCP tools}\tile{222,-58}{165}{automated tests}
+\end{tikzpicture}}
+
+% answers of 50 questions: 8.1 mm per question
+\newcommand{\segtext}{white}
+\newcommand{\seg}[5]{\fill[#1] (#2*8.1,#3) rectangle ++(#4*8.1,-38);
+  \node[font=\fs{38}{38}\bfseries\color{\segtext},anchor=center] at (#2*8.1+#4*4.05,#3-19) {#5};}
+\newcommand{\lbl}[2]{\node[anchor=south west,font=\fs{36}{36}\bfseries\color{ink},inner sep=0] at (0,#1) {#2};}
+\newsavebox\answers
+\sbox\answers{\begin{tikzpicture}[x=1mm,y=1mm]
+  \foreach \c/\l/\x in {navy/correct/0,unknown/{“I don’t know”}/95,wrong/wrong/262}
+    {\fill[\c] (\x,16) rectangle ++(11,11); \node[anchor=west,font=\fs{30}{30}\color{ink}] at (\x+15,21.5) {\l};}
+  \lbl{-9}{With BounMCP}
+  \seg{navy}{0}{-13}{50}{50 correct}
+  \lbl{-78}{Same model, web search instead}
+  \seg{navy}{0}{-82}{45}{45 correct}{\renewcommand{\segtext}{ink}\seg{unknown}{45.13}{-82}{1.87}{2}}\seg{wrong}{47.13}{-82}{2.87}{3}
+  \lbl{-147}{Same model, no tools}
+  \seg{navy}{0}{-151}{5}{5}{\renewcommand{\segtext}{ink}\seg{unknown}{5.13}{-151}{42.87}{43 “I don’t know”}}\seg{wrong}{48.13}{-151}{1.87}{2}
+\end{tikzpicture}}
+
+% two small comparisons, one measure each
+\newcommand{\cmp}[7]{% x, title, value A, bar A (mm), value B, bar B (mm), note
+  \node[anchor=north west,text width=192mm,align=left,font=\fs{32}{38}\bfseries\color{ink},inner sep=0] at (#1,0) {#2};
+  \node[anchor=east,font=\fs{28}{28}\color{ink}] at (#1+58,-43) {BounMCP};
+  \fill[navy] (#1+62,-33) rectangle ++(#4,-20);
+  \node[anchor=west,font=\fs{38}{38}\bfseries\color{navy}] at (#1+65+#4,-43) {#3};
+  \node[anchor=east,font=\fs{28}{28}\color{ink}] at (#1+58,-70) {Web search};
+  \fill[unknown] (#1+62,-60) rectangle ++(#6,-20);
+  \node[anchor=west,font=\fs{38}{38}\bfseries\color{ink}] at (#1+65+#6,-70) {#5};
+  \node[anchor=north west,text width=192mm,font=\capt,inner sep=0] at (#1,-88) {#7};}
+\newsavebox\cost
+\sbox\cost{\begin{tikzpicture}[x=1mm,y=1mm]
+  \cmp{0}{Median time per answer}{4.3 s}{14}{24.5 s}{80}{5.7× faster: one database query instead of reading live pages.}
+  \cmp{213}{Live pages fetched from the registration site}{0}{0.9}{157}{80}{For 50 questions. BounMCP never contacts the live site to answer.}
+\end{tikzpicture}}
+
+% weekly timetable: 54 mm per day, 31 mm per hour
+\newcommand{\cls}[6]{% day index, start slot, hours, colour, label, sublabel
+  \fill[#4,rounded corners=1.5mm] (36+#1*54+1.2,-#2*31+31-1.2) rectangle ++(54-2.4,-#3*31+2.4);
+  \node[align=center,font=\fs{24}{26}\bfseries\color{white}] at (36+#1*54+27,-#2*31+31-#3*15.5) {#5\\[-0.5mm]{\fs{20}{22}\mdseries #6}};}
+\newsavebox\week
+\sbox\week{\begin{tikzpicture}[x=1mm,y=1mm]
+  \fill[paper] (36,0) rectangle (306,-279);
+  \foreach \d [count=\i from 0] in {Mon,Tue,Wed,Thu,Fri}
+    \node[font=\fs{27}{27}\bfseries\color{ink}] at (36+\i*54+27,9) {\d};
+  \foreach \h [count=\i from 0] in {09,10,11,12,13,14,15,16,17}
+    {\node[anchor=north east,font=\fs{22}{22}\color{muted},inner sep=0] at (31,-\i*31-2) {\h:00}; \draw[white,line width=1.8pt] (36,-\i*31) -- (306,-\i*31);}
+  \foreach \i in {1,...,4} \draw[white,line width=1.8pt] (36+\i*54,0) -- (36+\i*54,-279);
+  \cls{0}{5}{2}{sky!65!navy}{CMPE481}{BM B5}
+  \cls{1}{1}{2}{c344}{CMPE344}{NH 301}
+  \cls{1}{3}{1}{navy}{CMPE443}{lecture}
+  \cls{1}{4}{1}{navy}{CMPE443}{PS}
+  \cls{1}{6}{1}{sky!65!navy}{CMPE481}{BM B4}
+  \cls{1}{8}{2}{navy}{CMPE443}{LAB 2 \sym{✓}}
+  \cls{2}{5}{2}{navy}{CMPE443}{NH 305}
+  \cls{2}{8}{1}{c344}{CMPE344}{BM A2}
+  \cls{3}{6}{3}{hss}{FA484}{HSS elective}
+  \cls{4}{3}{2}{c344}{CMPE344}{LAB 1}
+  % the lab group that was not chosen (Tue 13:00-15:00): its second hour is CMPE481
+  \draw[wrong,line width=2.6pt,dash pattern=on 5mm off 3mm,rounded corners=1.5mm] (36+54+1.2,-124-1.2) rectangle ++(54-2.4,-62+2.4);
+  \node[align=center,font=\fs{20}{22}\bfseries\color{wrong}] at (36+54+27,-139.5) {CMPE443\\LAB 1 \sym{✗}};
+\end{tikzpicture}}
+
+% ---------------------------------------------------------------- page
+\begin{document}
+\begin{tikzpicture}[remember picture,overlay,x=1mm,y=-1mm,shift={(current page.north west)}]
+  % header
+  \node[anchor=north west,inner sep=0] at (34,30) {\fs{160}{160}\bfseries\color{navy}BounMCP};
+  \node[anchor=north west,inner sep=0,text width=520mm,font=\fs{54}{64}\color{ink}] at (336,36)
+    {Ask about your courses.\\Get an answer computed from university data.};
+  \node[anchor=north east,inner sep=0] at (1030,36) {\fs{36}{36}\bfseries\color{ink}Ahmet Akdağ · Mesut Melih Akpınar};
+  \node[anchor=north east,inner sep=0] at (1030,60) {\fs{29}{29}\color{muted}Advisor: Can Özturan};
+  \node[anchor=north east,inner sep=0] at (1030,79) {\fs{29}{29}\color{muted}CMPE 492 · Department of Computer Engineering};
+  \node[anchor=north east,inner sep=0] at (1155,22) {\includegraphics[width=96mm]{bogazici-logo.pdf}};
+  \fill[navy] (34,130) rectangle (1155,133);
+
+  % left column
+  \node[anchor=north west,inner sep=0] at (34,154) {\begin{minipage}[t]{330mm}\body\raggedright
+    \head{The problem}
+    \pt{Planning a term means cross-checking separate pages: schedule, quotas, prerequisites, curriculum, HSS list, final exams.}
+    \pt{A language model does not know this term’s data. With no tools it answered \textbf{5 of 50} questions.}
+    \vspace{8mm}
+    \head{Our approach}
+    \pt{Collect the public pages once, politely, into a local database.}
+    \pt{Expose it as tools over the open \textbf{Model Context Protocol}.}
+    \pt{Code does the exact work: conflicts, lab groups, prerequisites, quotas.}
+    \vspace{8mm}
+    \hspace*{2mm}\usebox\pipeline\par\vspace{14mm}
+    \hspace*{2mm}\usebox\tiles
+  \end{minipage}};
+
+  % centre column: the finding
+  \fill[paper,rounded corners=5mm] (384,148) rectangle (826,802);
+  \node[anchor=north west,inner sep=0] at (400,164) {\begin{minipage}[t]{410mm}\body\raggedright
+    {\fs{66}{74}\bfseries\color{navy}Every question right,\\six times faster than the web\par}\vspace{9mm}
+    \textbf{50 course planning questions}, Turkish and English, one model, three setups.\par\vspace{19mm}
+    \usebox\answers\par\vspace{22mm}
+    \usebox\cost\par\vspace{20mm}
+    {\fs{44}{50}\bfseries\color{navy}Where web search went wrong\par}\vspace{6mm}
+    \pt{\textbf{3 confident wrong answers}, all about prerequisites and instructor consent.}
+    \pt{\textbf{2 unanswered}: final exam time and rooms.}
+    \vspace{3mm}
+    {\capt Claude Sonnet 5.5, one run per setup. The answer key was computed separately with SQL, not with the tools. Scoring is automatic and exact. The authors wrote the questions.\par}
+  \end{minipage}};
+
+  % right column: one worked example
+  \node[anchor=north west,inner sep=0] at (850,154) {\begin{minipage}[t]{305mm}\body\raggedright
+    \head{One question, a full plan}
+    \tikz[x=1mm,y=1mm]\node[fill=sky!35,rounded corners=4mm,text width=283mm,inner sep=10mm,font=\fs{33}{43}\color{ink}]
+      {“I have to take CMPE443, CMPE481 and CMPE344, and I need an HSS elective. What fits?”};\par\vspace{7mm}
+    {\fs{27}{33}\color{muted}One call to \tool{boun\_plan\_semester}, about 20 ms:\par}\vspace{16mm}
+    \hspace*{-4mm}\usebox\week\par\vspace{9mm}
+    \pt{Picks \textbf{LAB 2}: LAB 1 overlaps CMPE481.}
+    \pt{Adds an HSS course open to the student’s department. \textbf{No conflicts}, no final exam clash.}
+    \vspace{6mm}
+    \head{Limits and next steps}
+    \pt{Curricula: Computer Engineering only.}
+    \pt{Quotas are a dated snapshot.}
+    \pt{Next: more departments, advisors, a hosted server.}
+  \end{minipage}};
+
+  % footer
+  \fill[navy] (34,812) rectangle (1155,813);
+  \node[anchor=north west,inner sep=0,text width=1121mm,font=\fs{21}{26}\color{muted}] at (34,817.5)
+    {\textbf{Data:} public pages of registration.bogazici.edu.tr and cmpe.bogazici.edu.tr, read in November–December 2026. BounMCP is read-only and stores no student data; the registration system remains the authority. \textbf{Acknowledgment:} we thank our advisor Can Özturan for his guidance.};
+\end{tikzpicture}
+\end{document}
