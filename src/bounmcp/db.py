@@ -10,7 +10,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-from bounmcp.models import CODE_PREFIX, CatalogCourse, Department, Prerequisites, Quota, Section
+from bounmcp.models import CODE_PREFIX, CatalogCourse, Department, ExamRow, HssList, Prerequisites, Quota, Section
 
 _TR_CASEFOLD = str.maketrans({"I": "ı", "İ": "i"})
 
@@ -33,7 +33,21 @@ def connect(path: str | Path) -> sqlite3.Connection:
         conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(resources.files("bounmcp").joinpath("schema.sql").read_text("utf-8"))
+    if not conn.execute("SELECT 1 FROM catalog_fts LIMIT 1").fetchone():
+        _index_catalog(conn)  # databases filled before the index existed
     return conn
+
+
+def _index_catalog(conn: sqlite3.Connection) -> None:
+    rows = conn.execute("SELECT code, name, name_tr FROM catalog_course").fetchall()
+    if not rows:
+        return
+    with conn:
+        conn.execute("DELETE FROM catalog_fts")
+        conn.executemany(
+            "INSERT INTO catalog_fts(code, name_norm, name_tr_norm) VALUES (?,?,?)",
+            [(r["code"], tr_fold(r["name"]), tr_fold(r["name_tr"] or "")) for r in rows],
+        )
 
 
 def _term_parts(term: str) -> tuple[int, int]:
@@ -131,9 +145,138 @@ def upsert_catalog(conn: sqlite3.Connection, courses: list[CatalogCourse]) -> No
                 for c in courses
             ],
         )
+        conn.executemany("DELETE FROM catalog_fts WHERE code = ?", [(c.code,) for c in courses])
+        conn.executemany(
+            "INSERT INTO catalog_fts(code, name_norm, name_tr_norm) VALUES (?,?,?)",
+            [(c.code, tr_fold(c.name), tr_fold(c.name_tr or "")) for c in courses],
+        )
+
+
+def replace_exams(conn: sqlite3.Connection, term: str, kind: str, rows: list[ExamRow]) -> None:
+    with conn:
+        conn.execute("DELETE FROM exam WHERE term = ? AND kind = ?", (term, kind))
+        conn.executemany(
+            "INSERT INTO exam(term, kind, code, date, slot, time, instructor, enrolled, room) VALUES (?,?,?,?,?,?,?,?,?)",
+            [(term, kind, r.code, r.date.isoformat(), r.slot, r.time, r.instructor, r.enrolled, r.room) for r in rows],
+        )
+
+
+def replace_hss_list(conn: sqlite3.Connection, hss: HssList) -> None:
+    list_date = hss.list_date.isoformat() if hss.list_date else None
+    with conn:
+        conn.execute("DELETE FROM hss_course")
+        conn.executemany(
+            """INSERT INTO hss_course(code, name, department, credits, ects, prereq_note,
+                                      description, source, list_date)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            [
+                (c.code, c.name, c.department, c.credits, c.ects, c.prereq_note, c.description,
+                 hss.source, list_date)
+                for c in hss.courses
+            ],
+        )
 
 
 # ---------------------------------------------------------------- readers
+
+
+def hss_courses(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    """The ingested HSS list by course code; empty when it has not been ingested."""
+    return {r["code"]: dict(r) for r in conn.execute("SELECT * FROM hss_course")}
+
+
+def offered_codes(conn: sqlite3.Connection, term: str) -> set[str]:
+    return {r["code"] for r in conn.execute("SELECT DISTINCT code FROM section WHERE term = ?", (term,))}
+
+
+def department_names(conn: sqlite3.Connection, short_name: str) -> set[str]:
+    """Every program name that uses a course prefix, over all terms ('CMPE' -> {'COMPUTER ENGINEERING'})."""
+    rows = conn.execute("SELECT DISTINCT name FROM department WHERE short_name = ?", (short_name,))
+    return {r["name"] for r in rows}
+
+
+def term_list(conn: sqlite3.Connection) -> list[str]:
+    """Ingested terms that have sections, oldest first."""
+    rows = conn.execute(
+        "SELECT term FROM term WHERE term IN (SELECT DISTINCT term FROM section) ORDER BY year, season"
+    )
+    return [r["term"] for r in rows]
+
+
+def exams(conn: sqlite3.Connection, term: str, kind: str, code: str | None = None) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT * FROM exam WHERE term = ? AND kind = ? AND (? IS NULL OR code = ?) ORDER BY date, slot, code, instructor",
+        (term, kind, code, code),
+    )
+    return [dict(r) for r in rows]
+
+
+def final_slot_time(conn: sqlite3.Connection, term: str, date: str, slot: int) -> str | None:
+    row = conn.execute(
+        "SELECT time FROM exam WHERE term = ? AND kind = 'final' AND date = ? AND slot = ? LIMIT 1", (term, date, slot)
+    ).fetchone()
+    return row["time"] if row else None
+
+
+def sync_exam_dates(conn: sqlite3.Connection, term: str) -> int:
+    """Move section exam dates to the published final schedule where it names another date or slot.
+
+    The schedule page and the exam page are read at different times, and exams are moved. Lines are
+    matched by course and instructor surname; a section is only changed when its lines agree."""
+    published: dict[str, list[sqlite3.Row]] = {}
+    for e in conn.execute("SELECT code, date, slot, instructor FROM exam WHERE term = ? AND kind = 'final'", (term,)):
+        published.setdefault(e["code"], []).append(e)
+    changes = []
+    for s in conn.execute("SELECT id, code, instructor, exam_date, exam_slot FROM section WHERE term = ?", (term,)):
+        name = tr_fold(s["instructor"])
+        when = {(e["date"], e["slot"]) for e in published.get(s["code"], []) if tr_fold(e["instructor"]) in name}
+        if len(when) == 1 and (s["exam_date"], s["exam_slot"]) not in when:
+            changes.append((*when.pop(), s["id"]))
+    with conn:
+        conn.executemany("UPDATE section SET exam_date = ?, exam_slot = ? WHERE id = ?", changes)
+    return len(changes)
+
+
+def instructor_sections(conn: sqlite3.Connection, name: str) -> list[dict[str, Any]]:
+    """Sections over all terms whose instructor name has every word of `name`, oldest first."""
+    words = [w for w in tr_fold(name).split() if w]
+    if not words:
+        return []
+    rows = conn.execute(
+        "SELECT s.term, s.code, s.section, s.name, s.instructor, s.instr_norm FROM section s JOIN term t ON t.term = s.term "
+        f"WHERE {' AND '.join(['instr(s.instr_norm, ?) > 0'] * len(words))} ORDER BY t.year, t.season, s.code, s.section",
+        words,
+    )
+    return [dict(r) for r in rows if all(any(p.startswith(w) for p in r["instr_norm"].split()) for w in words)]
+
+
+def room_meetings(conn: sqlite3.Connection, term: str) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """SELECT m.room, m.day, m.slot, m.kind, s.code, s.section, s.name, s.instructor
+           FROM meeting m JOIN section s ON s.id = m.section_id
+           WHERE s.term = ? AND m.room != ''""",
+        (term,),
+    )
+    return [dict(r) for r in rows]
+
+
+def ects_catalog(conn: sqlite3.Connection, prefix: str) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT code, name, name_tr, credits, ects, tul FROM catalog_course "
+        "WHERE code GLOB ? AND length(code) = ? ORDER BY code",
+        (f"{prefix}*", len(prefix) + 3),
+    )
+    return [dict(r) for r in rows]
+
+
+def course_facts(conn: sqlite3.Connection, code: str) -> dict[str, Any]:
+    """Credits and weekly hour split from the catalog, else the credits of the latest section."""
+    row = conn.execute("SELECT credits, tul FROM catalog_course WHERE code = ?", (code,)).fetchone()
+    if row is None or row["credits"] is None:
+        row = conn.execute(
+            "SELECT credits, NULL AS tul FROM section WHERE code = ? ORDER BY term DESC LIMIT 1", (code,)
+        ).fetchone()
+    return dict(row) if row else {"credits": None, "tul": None}
 
 
 def latest_term(conn: sqlite3.Connection) -> str | None:
@@ -161,6 +304,35 @@ _CODE_LIKE = re.compile(rf"^{CODE_PREFIX}\s*[A-Z0-9]{{2,3}}$")
 
 
 def search_sections(
+    conn: sqlite3.Connection, q: str, term: str, short_name: str | None, limit: int
+) -> list[dict[str, Any]]:
+    """Sections whose code, English name or instructor match, then sections whose catalog name
+    (English or Turkish) matches."""
+    hits = _search_section_index(conn, q, term, short_name, limit)
+    if len(hits) < limit:
+        seen = {(h["code"], h["section"]) for h in hits}
+        extra = _search_catalog_index(conn, q, term, short_name, limit + len(hits))
+        hits += [h for h in extra if (h["code"], h["section"]) not in seen]
+    return hits[:limit]
+
+
+def _search_catalog_index(
+    conn: sqlite3.Connection, q: str, term: str, short_name: str | None, limit: int
+) -> list[dict[str, Any]]:
+    match = _fts_query(q)
+    if not match:
+        return []
+    rows = conn.execute(
+        """SELECT s.code, s.section, s.name, s.instructor, s.credits, s.ects, s.term, s.short_name
+           FROM catalog_fts f JOIN section s ON s.code = f.code
+           WHERE catalog_fts MATCH ? AND s.term = ? AND (? IS NULL OR s.short_name = ?)
+           ORDER BY bm25(catalog_fts), s.code, s.section LIMIT ?""",
+        (match, term, short_name, short_name, limit),
+    )
+    return [dict(r) for r in rows]
+
+
+def _search_section_index(
     conn: sqlite3.Connection, q: str, term: str, short_name: str | None, limit: int
 ) -> list[dict[str, Any]]:
     compact = re.sub(r"\s+", "", q).upper()

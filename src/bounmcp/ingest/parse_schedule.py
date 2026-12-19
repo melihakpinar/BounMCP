@@ -190,7 +190,8 @@ def parse_schedule(text: str, *, expected_term: str, expected_short_name: str) -
         rooms = _rooms(tds[col["rooms"]])
         if rooms and len(rooms) != len(days):
             current.warnings.append(f"{len(rooms)} rooms for {len(days)} meetings")
-        rooms += [""] * (len(days) - len(rooms))
+        # Surplus rooms are dropped and missing ones left blank; the warning above records it.
+        rooms = (rooms + [""] * len(days))[: len(days)]
         current.meetings.extend(
             Meeting(kind=kind, idx=idx, day=d, slot=s, room=r)
             for d, s, r in zip(days, slots, rooms, strict=True)

@@ -1,29 +1,41 @@
-"""BounMCP: MCP server exposing the ingested Boğaziçi course data as read-only tools."""
+"""BounMCP: MCP server exposing the ingested Boğaziçi course data as read-only tools.
+
+This module holds the course information tools and the entry points; the planning and the exam and
+room tools register themselves on the same server when their modules are imported.
+"""
 
 from __future__ import annotations
 
 import logging
 import os
 import re
-import sqlite3
 import sys
 from collections import defaultdict
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from itertools import combinations
 from typing import Annotated, Literal
 
-from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
 from pydantic import Field
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 
-from bounmcp import db
-from bounmcp.models import CODE_NUMBER, CODE_PREFIX, PrereqCondition, QuotaRow, normalize_code
+from bounmcp import db, tools_campus, tools_planning  # noqa: F401  (registers their tools)
+from bounmcp.app import (
+    READ_ONLY,
+    AppState,
+    condition_notes,
+    get_conn,
+    load_section,
+    mcp,
+    missing_prereqs,
+    parse_section_ref,
+    resolve_term,
+    slot_time,
+)
+from bounmcp.models import PrereqCondition, QuotaRow, normalize_code
+from bounmcp.schedule import MAX_CONFLICT_HOURS, best_timetable, cell_key, final_clashes, offering_pattern
 from bounmcp.tools_models import (
     CatalogInfo,
     Conflict,
@@ -32,70 +44,20 @@ from bounmcp.tools_models import (
     CourseHit,
     DepartmentItem,
     DepartmentList,
+    EctsCatalog,
+    EctsCourse,
     FinalClash,
+    InstructorInfo,
+    InstructorReport,
     MeetingOut,
     OfferingHistory,
     PrereqReport,
     QuotaReport,
     SearchResult,
     SectionDetail,
+    TaughtCourse,
     TermOffering,
 )
-
-logger = logging.getLogger(__name__)
-
-_SECTION_REF = re.compile(rf"^(?P<code>{CODE_PREFIX}{CODE_NUMBER})\.(?P<sec>\d{{1,2}})$")
-
-
-@dataclass
-class AppState:
-    conn: sqlite3.Connection
-
-
-@asynccontextmanager
-async def app_lifespan(server: MCPServer) -> AsyncIterator[AppState]:
-    conn = db.connect(os.environ.get("BOUNMCP_DB", "data/boun.sqlite"))
-    try:
-        yield AppState(conn=conn)
-    finally:
-        conn.close()
-
-
-mcp = MCPServer(
-    "bounmcp",
-    instructions=(
-        "Boğaziçi University course data: departments, sections with weekly meeting slots and rooms, "
-        "final exam dates, quotas, prerequisites and offering history. Course codes are department "
-        "prefix plus number with no space (CMPE250, EE212); sections are CODE.SEC (CMPE250.01). "
-        "Lecture slot n runs (8+n):00-(8+n):50. Typical flow: boun_search_courses -> "
-        "boun_get_course_details -> boun_check_schedule_conflicts / boun_check_prerequisites."
-    ),
-    lifespan=app_lifespan,
-)
-
-READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False, idempotent_hint=True)
-
-
-def _conn(ctx: Context[AppState]) -> sqlite3.Connection:
-    return ctx.request_context.lifespan_context.conn
-
-
-def _resolve_term(conn: sqlite3.Connection, term: str | None) -> str:
-    if term:
-        return term
-    latest = db.latest_term(conn)
-    if latest is None:
-        raise ToolError("The database holds no terms yet. Run `bounmcp-ingest schedule --term ...` first.")
-    return latest
-
-
-def _slot_time(slot: int) -> tuple[str, str]:
-    return f"{8 + slot:02d}:00", f"{8 + slot:02d}:50"
-
-
-def _meeting_out(m: dict) -> MeetingOut:
-    start, end = _slot_time(m["slot"])
-    return MeetingOut(kind=m["kind"], day=m["day"], slot=m["slot"], start=start, end=end, room=m["room"])
 
 
 def _section_detail(s: dict) -> SectionDetail:
@@ -104,7 +66,7 @@ def _section_detail(s: dict) -> SectionDetail:
         instructor=s["instructor"],
         credits=s["credits"],
         ects=s["ects"],
-        meetings=[_meeting_out(m) for m in s["meetings"]],
+        meetings=[meeting_out(m) for m in s["meetings"]],
         exam_date=s["exam_date"],
         exam_slot=s["exam_slot"],
         required_for=s["required_for"],
@@ -112,18 +74,16 @@ def _section_detail(s: dict) -> SectionDetail:
     )
 
 
+def meeting_out(m: dict) -> MeetingOut:
+    start, end = slot_time(m["slot"])
+    return MeetingOut(kind=m["kind"], day=m["day"], slot=m["slot"], start=start, end=end, room=m["room"])
+
+
 def _unknown_course(code: str, term: str) -> ToolError:
     return ToolError(
         f"No sections of {code!r} in term {term}. Use boun_search_courses to find the right code, "
         "or pass another term."
     )
-
-
-def _parse_section_ref(ref: str) -> tuple[str, str]:
-    m = _SECTION_REF.match(normalize_code(ref))
-    if m is None:
-        raise ToolError(f"Section reference {ref!r} must look like 'CMPE250.01' (code, dot, section number).")
-    return m.group("code"), m.group("sec").zfill(2)
 
 
 # ------------------------------------------------------------------ tools
@@ -135,8 +95,8 @@ async def boun_list_departments(
     term: Annotated[str | None, Field(description="Term like '2026/2027-1'; defaults to the latest ingested term")] = None,
 ) -> DepartmentList:
     """List department short names (course-code prefixes such as CMPE) and full names that offer courses in a term."""
-    conn = _conn(ctx)
-    term = _resolve_term(conn, term)
+    conn = get_conn(ctx)
+    term = resolve_term(conn, term)
     rows = db.list_departments(conn, term)
     return DepartmentList(term=term, count=len(rows), departments=[DepartmentItem(**r) for r in rows])
 
@@ -149,10 +109,11 @@ async def boun_search_courses(
     department: Annotated[str | None, Field(description="Restrict to a department code such as 'CMPE'")] = None,
     limit: Annotated[int, Field(ge=1, le=50, description="Maximum sections to return")] = 10,
 ) -> SearchResult:
-    """Full-text search over offered sections (Turkish-insensitive). Returns one row per section;
+    """Full-text search over offered sections by code, instructor, and English or Turkish course name
+    (diacritics and case are ignored; all words must match). Returns one row per section;
     call boun_get_course_details for meeting times."""
-    conn = _conn(ctx)
-    term = _resolve_term(conn, term)
+    conn = get_conn(ctx)
+    term = resolve_term(conn, term)
     dept = department.strip().upper() if department else None
     hits = db.search_sections(conn, query, term, dept, limit)
     return SearchResult(term=term, total=len(hits), courses=[CourseHit(**h) for h in hits])
@@ -166,8 +127,8 @@ async def boun_get_course_details(
 ) -> CourseDetails:
     """All sections of a course in a term with instructors, weekly meetings (day, slot, time, room),
     final exam date/slot, plus catalog info (Turkish name, ECTS, weekly hour split) when known."""
-    conn = _conn(ctx)
-    term = _resolve_term(conn, term)
+    conn = get_conn(ctx)
+    term = resolve_term(conn, term)
     code = normalize_code(code)
     sections = db.get_sections(conn, code, term)
     catalog = db.get_catalog_course(conn, code)
@@ -180,6 +141,7 @@ async def boun_get_course_details(
         term=term,
         catalog=CatalogInfo(**{k: v for k, v in catalog.items() if k != "code"}) if catalog else None,
         sections=[_section_detail(s) for s in sections],
+        hss_elective=(code in hss) if (hss := db.hss_courses(conn)) else None,
     )
 
 
@@ -190,60 +152,41 @@ async def boun_check_schedule_conflicts(
     term: Annotated[str | None, Field(description="Term like '2026/2027-1'; defaults to the latest ingested term")] = None,
 ) -> ConflictReport:
     """Count weekly time-slot overlaps and final exam clashes between the given sections.
-    Lectures and every LAB / PS group are included (a student attends one group, so a clash
-    marked 'LAB 2' may be avoidable by choosing another group). Advisors normally allow at
-    most 2 conflicting hours."""
-    conn = _conn(ctx)
-    term = _resolve_term(conn, term)
-    refs = list(dict.fromkeys(_parse_section_ref(r) for r in sections))
+    A student attends one LAB / PS group of a section, so the best groups are chosen first and
+    overlaps with other groups are marked avoidable. Advisors normally allow at most 2 conflicting
+    hours."""
+    conn = get_conn(ctx)
+    term = resolve_term(conn, term)
+    refs = list(dict.fromkeys(parse_section_ref(r) for r in sections))
     if len(refs) < 2:
         raise ToolError("Give at least two distinct section references, e.g. ['CMPE250.01', 'MATH201.02'].")
-    cells: dict[tuple[str, int], list[tuple[str, str]]] = defaultdict(list)
-    finals: dict[tuple[str, int], list[str]] = defaultdict(list)
-    labels: list[str] = []
-    for code, sec in refs:
-        rows = [s for s in db.get_sections(conn, code, term) if s["section"] == sec]
-        if not rows:
-            raise ToolError(
-                f"Section {code}.{sec} not found in term {term}. Check the code with boun_search_courses "
-                "and the section number with boun_get_course_details."
-            )
-        s = rows[0]
-        label = f"{code}.{sec}"
-        labels.append(label)
-        seen_cells: set[tuple[str, int]] = set()
-        for m in s["meetings"]:
-            cell = (m["day"], m["slot"])
-            if cell in seen_cells:
-                continue
-            seen_cells.add(cell)
+    sects = [load_section(conn, f"{code}.{sec}", term) for code, sec in refs]
+    best = best_timetable(sects)
+    cells: dict[tuple[str, int], dict[str, str]] = defaultdict(dict)  # cell -> section -> meeting kind
+    for s in sects:
+        for m in s.row["meetings"]:
             kind = m["kind"] if m["kind"] == "LEC" else f"{m['kind']} {m['idx']}"
-            cells[cell].append((label, kind))
-        if s["exam_date"] and s["exam_slot"]:
-            finals[(s["exam_date"], s["exam_slot"])].append(label)
+            cells[(m["day"], m["slot"])].setdefault(s.ref, kind)
+
+    def attended(cell: tuple[str, int], ref: str, kind: str) -> bool:
+        return bool({ref, f"{ref} {kind}"} & set(best.conflicts.get(cell, [])))
 
     conflicts = [
-        Conflict(a=a, b=b, day=day, slot=slot, kind_a=ka, kind_b=kb)
-        for (day, slot), who in sorted(cells.items(), key=lambda kv: (kv[0][0], kv[0][1]))
-        if len(who) > 1
-        for i, (a, ka) in enumerate(who)
-        for (b, kb) in who[i + 1 :]
+        Conflict(
+            a=a, b=b, day=cell[0], slot=cell[1], kind_a=ka, kind_b=kb,
+            avoidable=not (attended(cell, a, ka) and attended(cell, b, kb)),
+        )
+        for cell, who in sorted(cells.items(), key=lambda kv: cell_key(kv[0]))
+        for (a, ka), (b, kb) in combinations(who.items(), 2)
     ]
-    clashes = [
-        FinalClash(a=a, b=b, date=date, slot=slot)
-        for (date, slot), who in sorted(finals.items())
-        if len(who) > 1
-        for i, a in enumerate(who)
-        for b in who[i + 1 :]
-    ]
-    conflict_hours = sum(1 for who in cells.values() if len(who) > 1)
     return ConflictReport(
         term=term,
-        sections=labels,
-        conflict_hours=conflict_hours,
+        sections=[s.ref for s in sects],
+        conflict_hours=best.conflict_hours,
+        groups=best.groups,
         conflicts=conflicts,
-        final_clashes=clashes,
-        ok=conflict_hours <= 2,
+        final_clashes=[FinalClash(a=a, b=b, date=e[0], slot=e[1]) for a, b, e in final_clashes(sects)],
+        ok=best.conflict_hours <= MAX_CONFLICT_HOURS,
     )
 
 
@@ -258,7 +201,7 @@ async def boun_check_prerequisites(
     """Explain a course's prerequisite rules from the registration system and, given the courses
     already taken, say whether they are met. Each row in `groups`/`alternatives` is satisfied by
     any one of its courses; all rows must be satisfied."""
-    conn = _conn(ctx)
+    conn = get_conn(ctx)
     code = normalize_code(code)
     p = db.get_prerequisites(conn, code)
     if p is None:
@@ -275,22 +218,10 @@ async def boun_check_prerequisites(
             note="The registration system has no prerequisites recorded for this course. "
                  "This does not mean the course does not exist; check the department catalog for advisory prerequisites.",
         )
-    missing: list[str] = []
-    for row in p["groups"] + p["alternatives"]:
-        if not any(c in have for c in row):
-            missing.append(row[0])          # name the first option of each unmet row
+    missing = missing_prereqs(p, have)
     satisfied = not missing
     notes = ["course prerequisites satisfied" if satisfied else "course prerequisites not satisfied"]
-    if conditions:
-        if conditions.gpa_limit:
-            notes.append(f"GPA must be at least {conditions.gpa_limit}")
-        if conditions.senior:
-            notes.append("senior standing required")
-        if conditions.junior:
-            notes.append("junior standing required")
-        if conditions.consent_and or conditions.consent_or:
-            notes.append("instructor consent involved")
-    note = "; ".join(notes)
+    note = "; ".join(notes + condition_notes(conditions))
     return PrereqReport(
         code=code, found=True, groups=p["groups"], alternatives=p["alternatives"],
         corequisites=p["corequisites"], conditions=conditions, satisfied=satisfied, missing=missing, note=note,
@@ -306,8 +237,8 @@ async def boun_get_course_quota(
 ) -> QuotaReport:
     """Classroom capacity, departmental quotas, 'open only for' restrictions and whether instructor
     consent is required, from the most recent quota snapshot."""
-    conn = _conn(ctx)
-    term = _resolve_term(conn, term)
+    conn = get_conn(ctx)
+    term = resolve_term(conn, term)
     code = normalize_code(code)
     section = section.strip().zfill(2)
     q = db.get_quota(conn, code, section, term)
@@ -325,20 +256,6 @@ async def boun_get_course_quota(
     )
 
 
-def _pattern(terms: list[str]) -> str:
-    if not terms:
-        return "unknown"
-    seasons = {int(t.split("-")[1]) for t in terms}
-    regular = seasons - {3}
-    if regular == {1, 2}:
-        return "every term"
-    if regular == {1}:
-        return "fall only"
-    if regular == {2}:
-        return "spring only"
-    return "irregular"
-
-
 @mcp.tool(title="Get course offering history", annotations=READ_ONLY)
 async def boun_get_course_offering_history(
     ctx: Context[AppState],
@@ -346,15 +263,85 @@ async def boun_get_course_offering_history(
 ) -> OfferingHistory:
     """Which terms a course was offered in, how many sections and which instructors, with a simple
     'fall only' / 'spring only' / 'every term' pattern over the ingested terms."""
-    conn = _conn(ctx)
+    conn = get_conn(ctx)
     code = normalize_code(code)
     hist = db.offering_history(conn, code)
     if not hist:
         raise ToolError(f"No offerings of {code!r} in any ingested term. Use boun_search_courses to find the right code.")
+    terms = db.term_list(conn)
     return OfferingHistory(
         code=code,
         terms=[TermOffering(**h) for h in hist],
-        pattern=_pattern([h["term"] for h in hist]),
+        pattern=offering_pattern([h["term"] for h in hist], terms),
+        terms_checked=terms,
+    )
+
+
+_RESEARCH = re.compile(r"THESIS|GUIDED RESEARCH|DIRECTED (STUDIES|READING)", re.IGNORECASE)
+
+
+@mcp.tool(title="Get instructor info", annotations=READ_ONLY)
+async def boun_get_instructor_info(
+    ctx: Context[AppState],
+    name: Annotated[str, Field(min_length=3, description="Name or surname, e.g. 'Tuna Tuğcu' (case and Turkish letters are ignored)")],
+    include_research: Annotated[bool, Field(description="Also list thesis, guided research and directed study sections")] = False,
+    term: Annotated[str | None, Field(description="Term that counts as 'now'; defaults to the latest ingested term")] = None,
+) -> InstructorReport:
+    """Courses an instructor teaches now and has taught in every ingested term. Teaching assistants are not
+    in the registration data."""
+    conn = get_conn(ctx)
+    term = resolve_term(conn, term)
+    rows = db.instructor_sections(conn, name)
+    if not rows:
+        raise ToolError(f"No instructor matches {name!r} in any ingested term. Try the surname only; assistants are not listed.")
+    people: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
+    for r in rows:
+        if include_research or not _RESEARCH.search(r["name"]):
+            people[r["instructor"]][r["code"]].append(r)
+        else:
+            people[r["instructor"]]  # keep the person even when only research sections exist
+    note = "Thesis and research sections are left out." if not include_research else ""
+    if len(people) > 10:
+        note += f" {len(people)} people match; the first 10 are shown, give a fuller name."
+    return InstructorReport(
+        term=term, terms_checked=db.term_list(conn), note=note.strip(),
+        instructors=[
+            InstructorInfo(instructor=person, courses=[
+                TaughtCourse(
+                    code=code, name=rs[-1]["name"], terms=list(dict.fromkeys(r["term"] for r in rs)),
+                    sections_now=[f"{code}.{r['section']}" for r in rs if r["term"] == term],
+                )
+                for code, rs in sorted(courses.items())
+            ])
+            for person, courses in sorted(people.items())[:10]
+        ],
+    )
+
+
+@mcp.tool(title="Get ECTS catalog", annotations=READ_ONLY)
+async def boun_get_ects_catalog(
+    ctx: Context[AppState],
+    department: Annotated[str, Field(description="Course-code prefix, e.g. 'CMPE'")],
+    min_ects: Annotated[float, Field(ge=0, description="Only courses with at least this many ECTS")] = 0,
+    offered_only: Annotated[bool, Field(description="Only courses with a section in the term")] = False,
+    term: Annotated[str | None, Field(description="Term like '2026/2027-1'; defaults to the latest ingested term")] = None,
+    limit: Annotated[int, Field(ge=1, le=200, description="Maximum courses to return")] = 60,
+) -> EctsCatalog:
+    """Every catalog course of a prefix with credits, ECTS and weekly hours, including courses not
+    offered now, highest ECTS first."""
+    conn = get_conn(ctx)
+    term = resolve_term(conn, term)
+    prefix = department.strip().upper()
+    offered = db.offered_codes(conn, term)
+    rows = [r for r in db.ects_catalog(conn, prefix) if (r["ects"] or 0) >= min_ects]
+    if offered_only:
+        rows = [r for r in rows if r["code"] in offered]
+    if not rows:
+        raise ToolError(f"No catalog courses for {prefix!r} with these filters. Use boun_list_departments for the prefixes.")
+    rows.sort(key=lambda r: (-(r["ects"] or 0), r["code"]))
+    return EctsCatalog(
+        term=term, department=prefix, total=len(rows),
+        courses=[EctsCourse(**r, offered=r["code"] in offered) for r in rows[:limit]],
     )
 
 

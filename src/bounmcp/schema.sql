@@ -78,6 +78,38 @@ CREATE TABLE IF NOT EXISTS catalog_course (
     syllabus_id INTEGER
 );
 
+-- The university's HSS elective list; every ingest replaces the whole list.
+CREATE TABLE IF NOT EXISTS hss_course (
+    code        TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    department  TEXT NOT NULL,
+    credits     REAL,
+    ects        REAL,
+    prereq_note TEXT,
+    description TEXT,
+    source      TEXT NOT NULL,       -- file name of the PDF
+    list_date   TEXT                 -- ISO creation date of the PDF
+);
+
+-- Published exam schedules; every ingest replaces the (term, kind) it covers.
+CREATE TABLE IF NOT EXISTS exam (
+    term       TEXT NOT NULL,
+    kind       TEXT NOT NULL CHECK (kind IN ('final', 'excuse')),
+    code       TEXT NOT NULL,
+    date       TEXT NOT NULL,        -- ISO date
+    slot       INTEGER NOT NULL,
+    time       TEXT NOT NULL,        -- '09:00-12:00'; excuse exams use other hours
+    instructor TEXT NOT NULL,        -- surname
+    enrolled   INTEGER,
+    room       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS exam_code_idx ON exam (code, term);
+
+-- Catalog names for search: sections only carry the English name.
+CREATE VIRTUAL TABLE IF NOT EXISTS catalog_fts USING fts5(
+    code UNINDEXED, name_norm, name_tr_norm, tokenize="unicode61 remove_diacritics 2"
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS section_fts USING fts5(
     code, name_norm, instr_norm,
     content='section', content_rowid='id',

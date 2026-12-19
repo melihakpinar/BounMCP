@@ -9,6 +9,7 @@ dependencies = [
     "tenacity>=9",
     "selectolax>=1.0",
     "pydantic>=2.9",
+    "pdfplumber>=0.11.11",
 ]
 
 [project.scripts]
