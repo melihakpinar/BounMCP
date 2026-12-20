@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
-from bounmcp.db import connect, get_catalog_course, get_prerequisites, get_quota, get_sections
+from bounmcp.db import connect, exams, get_catalog_course, get_prerequisites, get_quota, get_sections
 from bounmcp.ingest.http import RegClient
-from bounmcp.ingest.run import _slug, run_catalog_ingest, run_schedule_ingest
+from bounmcp.ingest.run import _slug, run_catalog_ingest, run_exam_ingest, run_schedule_ingest
 
 from .conftest import fixture_bytes
 
@@ -177,3 +177,39 @@ def test_snapshot_names_are_deterministic(tmp_path):
     run_schedule_ingest(_client(tmp_path, _schedule_handler), conn, TERM, {"CMPE"}, with_quotas=False, with_prereqs=False, log=lambda m: None)
     names = sorted(p.name for p in (tmp_path / "2026-2027-1").glob("sch_CMPE_*.html"))
     assert names == ["sch_CMPE_computer-engineering.html"]
+
+
+def _exam_handler(final: str, excuse: str):
+    def handler(req):
+        return httpx.Response(200, content=(excuse if req.url.params.get("p") == "ex" else final).encode())
+
+    return handler
+
+
+def _exam_page(term: str, day: str = "") -> str:
+    rows = f"<h2>{day}</h2><h2>SLOT 2 (12:00-15:00)</h2><table><tr><td>CMPE 101</td><td>ÖZGÜR TÜRKMEN (9)</td><td>NH101</td></tr></table>"
+    return f"<h1>{term}</h1>{rows if day else ''}"
+
+
+def test_final_dates_reach_sections_whatever_the_excuse_page_says(tmp_path):
+    conn = connect(":memory:")
+    run_schedule_ingest(_client(tmp_path, _schedule_handler), conn, TERM, {"CMPE"}, with_quotas=False, with_prereqs=False, log=lambda m: None)
+    for excuse in (_exam_page("2025/2026-2"), "<h1>not announced</h1>"):
+        conn.execute("UPDATE section SET exam_date = '2026-12-01'")
+        counts = run_exam_ingest(_client(tmp_path, _exam_handler(_exam_page(TERM, "23/12/2026"), excuse)), conn, log=lambda m: None)
+        assert counts["moved"] >= 1
+        assert get_sections(conn, "CMPE101", TERM)[0]["exam_date"] == "2026-12-23"
+
+
+def test_empty_final_page_keeps_the_stored_schedule(tmp_path):
+    conn = connect(":memory:")
+    run_exam_ingest(_client(tmp_path, _exam_handler(_exam_page(TERM, "23/12/2026"), _exam_page(TERM))), conn, log=lambda m: None)
+    counts = run_exam_ingest(_client(tmp_path, _exam_handler(_exam_page(TERM), _exam_page(TERM))), conn, log=lambda m: None)
+    assert "final" not in counts and len(exams(conn, TERM, "final")) == 1
+
+
+def test_schedule_ingest_does_not_restore_an_older_exam_date(tmp_path):
+    conn = connect(":memory:")
+    run_exam_ingest(_client(tmp_path, _exam_handler(_exam_page(TERM, "01/12/2026"), _exam_page(TERM))), conn, log=lambda m: None)
+    run_schedule_ingest(_client(tmp_path, _schedule_handler), conn, TERM, {"CMPE"}, with_quotas=False, with_prereqs=False, log=lambda m: None)
+    assert get_sections(conn, "CMPE101", TERM)[0]["exam_date"] == "2026-12-22"  # what the schedule page says now

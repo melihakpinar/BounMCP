@@ -17,6 +17,12 @@ def test_rows_carry_date_and_slot_of_their_heading():
     assert next(r for r in rows if r.code == "ARM101").room == ""
 
 
+def test_unreadable_slot_heading_is_not_skipped():
+    html = fixture_text("finals.html", "utf-8").replace("SLOT 2 (", "SLOT 2 (at ")
+    with pytest.raises(FinalsLayoutError, match="slot heading"):
+        parse_finals(html)
+
+
 def test_other_page_is_rejected():
     with pytest.raises(FinalsLayoutError):
         parse_finals("<html><h1>Warning!</h1></html>")

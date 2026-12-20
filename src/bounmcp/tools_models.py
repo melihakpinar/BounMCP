@@ -148,7 +148,7 @@ class OfferingHistory(BaseModel):
     pattern: Pattern = Field(
         description="Over the last three fall and spring terms in the database; 'unknown' when there is too little history"
     )
-    terms_checked: list[str] = Field(description="Every ingested term, so an absent term means 'not offered', not 'no data'")
+    terms_checked: list[str] = Field(description="Every ingested term. A term missing from `terms` means 'not offered', unless only some departments were ingested for it")
 
 
 class CurriculumSlot(BaseModel):
@@ -244,8 +244,8 @@ class ElectiveSection(BaseModel):
     registration: Eligibility = Field(
         description="For the given department: 'open', 'consent' (instructor consent needed) or 'unknown'"
     )
-    groups_to_avoid: list[str] = Field(
-        description="LAB/PS groups that would clash; another group of the same course is still free"
+    groups: list[str] = Field(
+        description="One choice of LAB/PS groups, for this and the current sections, with which nothing is added to the conflicts"
     )
 
 

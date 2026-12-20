@@ -32,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     c = sub.add_parser("catalog", help="course catalog from /backend/api/dersler")
     c.add_argument("--bolum-kod", type=int, help="restrict to one backend bolumKod")
 
-    sub.add_parser("exams", help="final and excuse exam schedules of the current term, with rooms")
+    sub.add_parser("exams", help="final and excuse exam schedules of the current term, with rooms; run it after `schedule`")
 
     h = sub.add_parser("hss", help="HSS elective list from the PDF published on ogrenciler.bogazici.edu.tr")
     h.add_argument("--pdf", required=True, help="path to 'HSS Courses - Full List' PDF")
@@ -60,7 +60,10 @@ def main(argv: list[str] | None = None) -> int:
             )
             _log(f"done: {stats}")
         elif args.command == "exams":
-            _log(f"done: {run_exam_ingest(client, conn, log=_log)}")
+            counts = run_exam_ingest(client, conn, log=_log)
+            _log(f"done: {counts}")
+            if "final" not in counts:
+                return 1
         else:
             n = run_catalog_ingest(client, conn, args.bolum_kod, log=_log)
             _log(f"done: {n} catalog courses")

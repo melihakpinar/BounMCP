@@ -122,7 +122,7 @@
       "title": "Humanities and Social Sciences Elective",
       "source_url": "https://cmpe.bogazici.edu.tr/undergraduate/electives/",
       "hss_list": true,
-      "note": "From the list the university announces each semester; see boun_search_hss_courses."
+      "note": "From the list the university announces each semester; see boun_get_elective_options with pool='HSS'."
     },
     "XSPX": {
       "title": "Specified Elective",

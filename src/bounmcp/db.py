@@ -218,6 +218,12 @@ def final_slot_time(conn: sqlite3.Connection, term: str, date: str, slot: int) -
     return row["time"] if row else None
 
 
+def has_surname(instructor: str, surname: str) -> bool:
+    """Whether the exam page's surname is a whole word (or words) of the full name: 'AK' is not in 'AKPINAR'."""
+    folded = tr_fold(surname).strip()
+    return bool(folded) and f" {folded} " in f" {tr_fold(instructor)} "
+
+
 def sync_exam_dates(conn: sqlite3.Connection, term: str) -> int:
     """Move section exam dates to the published final schedule where it names another date or slot.
 
@@ -228,8 +234,7 @@ def sync_exam_dates(conn: sqlite3.Connection, term: str) -> int:
         published.setdefault(e["code"], []).append(e)
     changes = []
     for s in conn.execute("SELECT id, code, instructor, exam_date, exam_slot FROM section WHERE term = ?", (term,)):
-        name = tr_fold(s["instructor"])
-        when = {(e["date"], e["slot"]) for e in published.get(s["code"], []) if tr_fold(e["instructor"]) in name}
+        when = {(e["date"], e["slot"]) for e in published.get(s["code"], []) if has_surname(s["instructor"], e["instructor"])}
         if len(when) == 1 and (s["exam_date"], s["exam_slot"]) not in when:
             changes.append((*when.pop(), s["id"]))
     with conn:
@@ -251,13 +256,14 @@ def instructor_sections(conn: sqlite3.Connection, name: str) -> list[dict[str, A
 
 
 def room_meetings(conn: sqlite3.Connection, term: str) -> list[dict[str, Any]]:
+    """Every class hour with its room; a cell that names several rooms ('ET B513,ET B513') gives one row per room."""
     rows = conn.execute(
         """SELECT m.room, m.day, m.slot, m.kind, s.code, s.section, s.name, s.instructor
            FROM meeting m JOIN section s ON s.id = m.section_id
            WHERE s.term = ? AND m.room != ''""",
         (term,),
     )
-    return [dict(r) for r in rows]
+    return [{**r, "room": room} for r in rows for room in dict.fromkeys(p.strip() for p in r["room"].split(","))]
 
 
 def ects_catalog(conn: sqlite3.Connection, prefix: str) -> list[dict[str, Any]]:

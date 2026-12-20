@@ -79,6 +79,11 @@ class Curriculum(BaseModel):
     def required_codes(self) -> set[str]:
         return {c for _, s in self.slots() if s.code for c in (s.code, *s.accepts)}
 
+    def limited_codes(self, pool_name: str) -> set[str]:
+        """Courses of a pool of which only one counts."""
+        pool = self.pools[pool_name]
+        return set(pool.limited).union(*(self.limited_codes(p) for p in pool.any_of))
+
 
 @cache
 def load_curricula() -> dict[tuple[str, str], Curriculum]:

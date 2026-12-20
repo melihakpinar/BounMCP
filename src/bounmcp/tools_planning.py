@@ -23,6 +23,7 @@ from bounmcp.app import (
     facts_of,
     get_conn,
     load_section,
+    load_sections,
     mcp,
     missing_prereqs,
     resolve_term,
@@ -39,7 +40,7 @@ from bounmcp.schedule import (
     best_timetable,
     final_clashes,
     find_combinations,
-    groups_to_avoid,
+    fitting_groups,
     offering_pattern,
     timetable_cost,
 )
@@ -251,6 +252,9 @@ def _pool_candidates(
         rule=cur.pools[pool].note if cur else "From the HSS list the university announces each semester.",
         hss_source=next(iter(hss.values())) if uses_hss else {},
     )
+    limited = cur.limited_codes(pool) if cur else set()
+    if limited & (skip | (student.taken or set())):
+        skip = skip | limited  # only one of them counts, and the student has it
     # Required courses cannot count as electives.
     skip = skip | (student.taken or set()) | (cur.required_codes() if cur else set())
     words = db.tr_fold(query or "").split()
@@ -322,7 +326,7 @@ async def boun_get_elective_options(
     term = resolve_term(conn, term)
     pool = pool.strip().upper()
     student = _student(conn, department, version, taken)
-    current = [load_section(conn, r, term) for r in dict.fromkeys(current_sections or [])]
+    current = load_sections(conn, current_sections, term)
     exams = {s.exam for s in current if s.exam}
     found = _pool_candidates(conn, pool, student, term, {s.code for s in current}, query)
 
@@ -331,8 +335,8 @@ async def boun_get_elective_options(
     hidden_conflict = 0
     for c in found.candidates:
         fitting = [
-            (s, avoid) for s in c.sections
-            if s.exam not in exams and (avoid := groups_to_avoid(s, current)) is not None
+            (s, groups) for s in c.sections
+            if s.exam not in exams and (groups := fitting_groups(s, current)) is not None
         ]
         row = c.sections[0].row
         if not fitting:
@@ -349,9 +353,9 @@ async def boun_get_elective_options(
                         ElectiveSection(
                             section=s.row["section"], instructor=s.row["instructor"], times=times(s.row["meetings"]),
                             exam_date=s.row["exam_date"], exam_slot=s.row["exam_slot"],
-                            registration=s.eligibility, groups_to_avoid=avoid,
+                            registration=s.eligibility, groups=groups,
                         )
-                        for s, avoid in fitting
+                        for s, groups in fitting
                     ],
                 )
             )
@@ -367,9 +371,11 @@ _PREFERENCE = {"open": 0, "unknown": 1, "consent": 2}
 
 
 def _fill_pools(
-    pools: list[tuple[str, list[Sect]]], plan: list[Sect]
+    pools: list[tuple[str, list[Sect]]], plan: list[Sect], limited: dict[str, set[str]]
 ) -> tuple[list[Sect], list[tuple[str, Sect | None, list[Sect]]]]:
-    """Add one section per requested pool slot that brings no new conflict and no final clash."""
+    """Add one section per requested pool slot that brings no new conflict and no final clash.
+
+    `limited` has, per pool, the courses of which a plan may hold only one."""
     plan = list(plan)
     picks = []
     for pool, candidates in pools:
@@ -378,6 +384,8 @@ def _fill_pools(
         fits: list[Sect] = []
         for s in candidates:
             if s.code in codes or s.exam in exams or any(f.code == s.code for f in fits):
+                continue
+            if s.code in limited[pool] and codes & limited[pool]:
                 continue
             if timetable_cost([*plan, s]) == cost:
                 fits.append(s)
@@ -451,9 +459,11 @@ async def boun_plan_semester(
     wanted = [normalize_code(c) for c in courses]
     codes = list(dict.fromkeys(c for c in wanted if COURSE_CODE.match(c)))
     pool_names = [c for c in wanted if not COURSE_CODE.match(c)]
-    keep = [load_section(conn, r, term, student.names) for r in dict.fromkeys(keep_sections or [])]
-    kept = {s.code for s in keep}
     days = free_days or []
+    keep = load_sections(conn, keep_sections, term, student.names)
+    stuck = [s.ref for s in keep if s.without_days(days) is None]
+    keep = [s.without_days(days) or s for s in keep]
+    kept = {s.code for s in keep}
     terms = db.term_list(conn)
 
     options: dict[str, list[Sect]] = {}
@@ -491,13 +501,17 @@ async def boun_plan_semester(
         pools.append((name, done))
 
     combos, complete = find_combinations(options, keep, max_conflicts, limit)
-    plans = [_plan_out(conn, term, *_fill_pools(pools, c.sections), list(options)) for c in combos]
+    cur = student.curriculum()
+    limited = {name: cur.limited_codes(name) if cur else set() for name, _ in pools}
+    plans = [_plan_out(conn, term, *_fill_pools(pools, c.sections, limited), list(options)) for c in combos]
     plans = [p for p in plans if p.sections]
     notes = ["Seat counts are not checked: quotas come from a snapshot and fill up during registration."]
     if taken is None:
         notes.append("Prerequisites were not checked because `taken` was not given.")
     if not department:
         notes.append("Department quotas were not checked because `department` was not given.")
+    if stuck:
+        notes.append(f"{', '.join(stuck)} cannot avoid {' or '.join(days)}, so that day is not free.")
     if not combos:
         notes.append("keep_sections alone exceed max_conflicts.")
     return SemesterPlans(term=term, plans=plans, excluded=excluded, search_complete=complete, note=" ".join(notes))
@@ -519,8 +533,7 @@ async def boun_find_alternative_sections(
     term = resolve_term(conn, term)
     names = department_names(conn, department) if department else None
     target = load_section(conn, section, term)
-    current = [load_section(conn, r, term) for r in dict.fromkeys(current_sections or [])]
-    current = [s for s in current if s.code != target.code]
+    current = [s for s in load_sections(conn, current_sections, term) if s.code != target.code]
     base = best_timetable(current).conflict_hours
     out = []
     for row in db.get_sections(conn, target.code, term):

@@ -36,6 +36,8 @@ def parse_finals(html: str) -> tuple[str, list[ExamRow]]:
                 date, slot = datetime.strptime(m.group(1), "%d/%m/%Y").date(), None
             elif m := _SLOT.match(text):
                 slot, time = int(m.group(1)), m.group(2)
+            elif text.upper().startswith("SLOT"):
+                raise FinalsLayoutError(f"unreadable slot heading: {text!r}")
             continue
         cells = [cell_text(td) for td in node.css("td")]
         if len(cells) < 3:

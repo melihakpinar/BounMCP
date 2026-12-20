@@ -15,8 +15,8 @@ import pdfplumber
 
 from bounmcp.models import COURSE_CODE, HssCourse, HssList, normalize_code, parse_decimal
 
-# Left edge (pt) of each column, a few points before the left-aligned text it holds.
-_COLUMNS = (("department", 0), ("code", 112), ("name", 196), ("credits", 320), ("ects", 362), ("prereq", 392), ("content", 477))
+# Left edge (pt) of each column, a few points before the text it holds (lists of November 2026).
+_COLUMNS = (("department", 0), ("code", 85), ("name", 145), ("credits", 334), ("ects", 376), ("prereq", 400), ("content", 495))
 _HEADER = "CODE"
 
 

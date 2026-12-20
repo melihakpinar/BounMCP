@@ -3,7 +3,7 @@ from itertools import product
 
 import pytest
 
-from bounmcp.schedule import Sect, best_timetable, eligibility, find_combinations, groups_to_avoid, offering_pattern
+from bounmcp.schedule import Sect, best_timetable, eligibility, find_combinations, fitting_groups, offering_pattern
 
 NAMES = {"COMPUTER ENGINEERING"}
 
@@ -57,14 +57,27 @@ def test_combinations_match_brute_force(seed):
 
 def test_section_hitting_every_lab_group_does_not_fit():
     cmpe443 = sect("CMPE443.01", {("T", 3)}, [{"CMPE443.01 LAB 1": {("T", 5), ("T", 6)}, "CMPE443.01 LAB 2": {("T", 8), ("T", 9)}}])
-    assert groups_to_avoid(sect("ED211.01", {("T", 6), ("T", 7), ("T", 8)}), [cmpe443]) is None
-    assert groups_to_avoid(sect("X101.01", {("T", 6)}), [cmpe443]) == ["CMPE443.01 LAB 1"]
+    assert fitting_groups(sect("ED211.01", {("T", 6), ("T", 7), ("T", 8)}), [cmpe443]) is None
+    assert fitting_groups(sect("X101.01", {("T", 6)}), [cmpe443]) == ["CMPE443.01 LAB 2"]
+
+
+def test_lab_groups_of_two_courses_are_chosen_together():
+    a = sect("A101.01", set(), [{"A101.01 LAB 1": {("T", 6)}, "A101.01 LAB 2": {("W", 6)}}])
+    b = sect("B101.01", {("W", 6)}, [{"B101.01 LAB 1": {("T", 6)}, "B101.01 LAB 2": {("F", 6)}}])
+    assert fitting_groups(b, [a]) == ["A101.01 LAB 1", "B101.01 LAB 2"]
+
+
+def test_smaller_plans_are_tried_when_the_budget_runs_out():
+    # every pair of courses clashes, so only one course fits, and the full size exhausts the budget
+    options = {f"C{i}": [sect(f"C{i}.{n:02d}", {("M", 1), ("M", 2)}, ) for n in range(1, 9)] for i in range(6)}
+    found, complete = find_combinations(options, [], max_conflicts=0, limit=1, budget=20)
+    assert not complete and len(found[0].sections) == 1
 
 
 def test_third_course_in_an_already_conflicting_hour_does_not_fit():
     current = [sect("A101.01", {("Th", 5)}), sect("B101.01", {("Th", 5)})]
     assert best_timetable(current).conflict_hours == 1
-    assert groups_to_avoid(sect("C101.01", {("Th", 5)}), current) is None
+    assert fitting_groups(sect("C101.01", {("Th", 5)}), current) is None
 
 
 def quota(rows=(), only=(), never=()):

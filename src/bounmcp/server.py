@@ -162,23 +162,30 @@ async def boun_check_schedule_conflicts(
         raise ToolError("Give at least two distinct section references, e.g. ['CMPE250.01', 'MATH201.02'].")
     sects = [load_section(conn, f"{code}.{sec}", term) for code, sec in refs]
     best = best_timetable(sects)
-    cells: dict[tuple[str, int], dict[str, str]] = defaultdict(dict)  # cell -> section -> meeting kind
+    cells: dict[tuple[str, int], dict[str, list[str]]] = defaultdict(dict)  # cell -> section -> meeting kinds
     for s in sects:
         for m in s.row["meetings"]:
             kind = m["kind"] if m["kind"] == "LEC" else f"{m['kind']} {m['idx']}"
-            cells[(m["day"], m["slot"])].setdefault(s.ref, kind)
+            cells[(m["day"], m["slot"])].setdefault(s.ref, []).append(kind)
 
-    def attended(cell: tuple[str, int], ref: str, kind: str) -> bool:
-        return bool({ref, f"{ref} {kind}"} & set(best.conflicts.get(cell, [])))
+    parallel = {label for s in sects for choice in s.choices for label in choice}
 
-    conflicts = [
-        Conflict(
-            a=a, b=b, day=cell[0], slot=cell[1], kind_a=ka, kind_b=kb,
-            avoidable=not (attended(cell, a, ka) and attended(cell, b, kb)),
-        )
-        for cell, who in sorted(cells.items(), key=lambda kv: cell_key(kv[0]))
-        for (a, ka), (b, kb) in combinations(who.items(), 2)
-    ]
+    def met(cell: tuple[str, int], ref: str) -> tuple[str, bool]:
+        """The section's meeting in a cell and whether the student attends it: the chosen group before the others."""
+        kinds = cells[cell][ref]
+        for kind in kinds:
+            label = f"{ref} {kind}"
+            if (label if label in parallel else ref) in best.conflicts.get(cell, []):
+                return kind, True
+        return kinds[0], False
+
+    conflicts = []
+    for cell, who in sorted(cells.items(), key=lambda kv: cell_key(kv[0])):
+        for a, b in combinations(who, 2):
+            (kind_a, attends_a), (kind_b, attends_b) = met(cell, a), met(cell, b)
+            conflicts.append(
+                Conflict(a=a, b=b, day=cell[0], slot=cell[1], kind_a=kind_a, kind_b=kind_b, avoidable=not (attends_a and attends_b))
+            )
     return ConflictReport(
         term=term,
         sections=[s.ref for s in sects],
@@ -277,7 +284,7 @@ async def boun_get_course_offering_history(
     )
 
 
-_RESEARCH = re.compile(r"THESIS|GUIDED RESEARCH|DIRECTED (STUDIES|READING)", re.IGNORECASE)
+_RESEARCH = re.compile(r"\bTHESIS\b|GUIDED RESEARCH|DIRECTED (STUDY|STUDIES|READING)", re.IGNORECASE)
 
 
 @mcp.tool(title="Get instructor info", annotations=READ_ONLY)

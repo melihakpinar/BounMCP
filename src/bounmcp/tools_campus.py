@@ -12,7 +12,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from bounmcp import db
-from bounmcp.app import READ_ONLY, AppState, exam_time, get_conn, load_section, mcp, resolve_term, slot_time
+from bounmcp.app import READ_ONLY, AppState, exam_time, get_conn, load_sections, mcp, resolve_term, slot_time
 from bounmcp.models import Day, normalize_code
 from bounmcp.schedule import Sect, cell_key, final_clashes
 from bounmcp.tools_models import (
@@ -32,8 +32,7 @@ def _exam_out(conn: sqlite3.Connection, s: Sect, term: str) -> FinalExam | None:
     rooms the published schedule gives to its instructor, matched by surname."""
     if s.exam is None:
         return None
-    folded = db.tr_fold(s.row["instructor"])
-    lines = [e for e in db.exams(conn, term, "final", s.code) if db.tr_fold(e["instructor"]) in folded]
+    lines = [e for e in db.exams(conn, term, "final", s.code) if db.has_surname(s.row["instructor"], e["instructor"])]
     rooms = sorted({e["room"] for e in lines if (e["date"], e["slot"]) == s.exam and e["room"]})
     return FinalExam(
         section=s.ref, name=s.row["name"], instructor=s.row["instructor"],
@@ -69,7 +68,7 @@ async def boun_get_my_exam_calendar(
     """The student's final exams in date order with rooms, exams at the same time, and days with several exams."""
     conn = get_conn(ctx)
     term = resolve_term(conn, term)
-    sects = [load_section(conn, r, term) for r in dict.fromkeys(sections)]
+    sects = load_sections(conn, sections, term)
     found = [(s, e) for s in sects if (e := _exam_out(conn, s, term))]
     exams = sorted((e for _, e in found), key=lambda e: (e.date, e.time, e.section))
     per_day = Counter(e.date for e in exams)
@@ -147,8 +146,8 @@ async def boun_find_empty_room(
     term = resolve_term(conn, term)
     meetings = db.room_meetings(conn, term)
     last = min(slot + hours - 1, 14)
-    # 'TBA ...' is a placeholder, not a room.
-    rooms = {_room_key(m["room"]): m["room"] for m in meetings if not m["room"].startswith("TBA")}
+    # 'TBA ...' and 'N/A' are placeholders, not rooms.
+    rooms = {_room_key(m["room"]): m["room"] for m in meetings if not m["room"].startswith(("TBA", "N/A"))}
     busy = {_room_key(m["room"]) for m in meetings if m["day"] == day and slot <= m["slot"] <= last}
     prefix = _room_key(building) if building else ""
     free = sorted(name for key, name in rooms.items() if key not in busy and key.startswith(prefix))

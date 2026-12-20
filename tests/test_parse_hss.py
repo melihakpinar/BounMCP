@@ -8,7 +8,7 @@ from bounmcp.ingest.parse_hss import parse_hss_pdf
 
 from .conftest import FIXTURES
 
-PDF = FIXTURES / "hss_list.pdf"  # pages 1 and 17 of the September 2025 list
+PDF = FIXTURES / "hss_list.pdf"  # pages 1 and 38 of the full list of November 2026
 
 
 @pytest.fixture(scope="module")
@@ -28,12 +28,12 @@ def test_multi_line_cells_and_empty_prerequisite(hss):
     assert ae.department == "SCHOOL OF FOREIGN LANGUAGES" and ae.prereq_note is None
 
 
-def test_header_skipped_and_repeated_code_kept_once(hss):
+def test_header_skipped_and_wide_prerequisite_stays_in_its_column(hss):
     codes = [c.code for c in hss.courses]
-    assert "CODE" not in codes and len(codes) == 12
-    assert codes.count("FA485") == 1  # listed twice, the second row without credits
-    assert next(c for c in hss.courses if c.code == "FA485").credits == 3.0
-    assert hss.list_date == date(2025, 9, 15)
+    assert "CODE" not in codes and len(codes) == 35
+    psy = next(c for c in hss.courses if c.code == "PSY364")
+    assert psy.ects is not None and psy.prereq_note == "(PSY 101 or PSY 111.) and (PSY 233 or PSY 234)"
+    assert hss.list_date == date(2026, 12, 20)  # the day the two pages were cut out
 
 
 def test_ingest_replaces_the_list(hss, tmp_path):
@@ -46,4 +46,4 @@ def test_ingest_replaces_the_list(hss, tmp_path):
     conn = connect(path)
     stored = hss_courses(conn)
     conn.close()
-    assert "OLD101" not in stored and stored["AE221"]["list_date"] == "2025-09-15"
+    assert "OLD101" not in stored and stored["AE221"]["list_date"] == "2026-12-20"

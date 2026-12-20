@@ -133,6 +133,11 @@ def load_section(conn: sqlite3.Connection, ref: str, term: str, names: set[str] 
     return with_eligibility(conn, row, term, names)
 
 
+def load_sections(conn: sqlite3.Connection, refs: list[str] | None, term: str, names: set[str] | None = None) -> list[Sect]:
+    """The sections in the given order; two spellings of one section ('CMPE250.1', 'cmpe250.01') count once."""
+    return [load_section(conn, f"{code}.{sec}", term, names) for code, sec in dict.fromkeys(map(parse_section_ref, refs or []))]
+
+
 def with_eligibility(conn: sqlite3.Connection, row: dict, term: str, names: set[str] | None) -> Sect:
     status = eligibility(db.get_quota(conn, row["code"], row["section"], term), names) if names else "unknown"
     return Sect.from_row(row, status)

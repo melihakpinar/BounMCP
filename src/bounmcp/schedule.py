@@ -57,7 +57,9 @@ class Sect:
         choices = [{g: c for g, c in ch.items() if not any(d in days for d, _ in c)} for ch in self.choices]
         if not all(choices):
             return None
-        return Sect(self.ref, self.code, self.fixed, choices, self.exam, self.eligibility, self.row)
+        dropped = {g for before, after in zip(self.choices, choices, strict=True) for g in before.keys() - after.keys()}
+        meetings = [m for m in self.row.get("meetings", []) if f"{self.ref} {m['kind']} {m['idx']}" not in dropped]
+        return Sect(self.ref, self.code, self.fixed, choices, self.exam, self.eligibility, {**self.row, "meetings": meetings})
 
 
 def _mask(cells: Iterable[Cell]) -> int:
@@ -144,15 +146,13 @@ def final_clashes(sections: Iterable[Sect]) -> list[tuple[str, str, tuple[str, i
     return [(a, b, exam) for exam, refs in sorted(by_exam.items()) for a, b in combinations(refs, 2)]
 
 
-def groups_to_avoid(section: Sect, current: Sequence[Sect]) -> list[str] | None:
-    """LAB/PS groups the student must not pick so that `section` adds no conflict to `current`,
+def fitting_groups(section: Sect, current: Sequence[Sect]) -> list[str] | None:
+    """LAB/PS groups of all the sections with which `section` adds no conflict to `current`,
     or None when it cannot fit."""
-    if timetable_cost([*current, section]) > timetable_cost(current):
+    table = best_timetable([*current, section])
+    if (table.conflict_hours, table.overlaps) > timetable_cost(current):
         return None
-    busy = {cell for s in current for cell in s.fixed}
-    avoid = [g for s in current for ch in s.choices for g, cells in ch.items() if cells & section.fixed]
-    avoid += [g for ch in section.choices for g, cells in ch.items() if cells & busy]
-    return sorted(avoid)
+    return sorted(table.groups)
 
 
 # ------------------------------------------------------------------ eligibility
@@ -202,6 +202,7 @@ def find_combinations(
     """Section combinations with as many of the courses as possible, best first.
 
     Tries all courses, then all but one, and so on, and stops at the first size with a solution.
+    Every size has its own step budget, so running out on one still leaves the smaller ones to try.
     Within a size, backtracks over the sections of each course (fewest sections first) and cuts a
     branch when lectures alone exceed `max_conflicts`. Returns (combinations, search_complete).
     """
@@ -236,11 +237,12 @@ def find_combinations(
 
     complete = True
     for size in range(len(codes), -1, -1):
+        steps = 0
         for subset in combinations(codes, size):
-            complete = descend(subset, 0, [], base_once, base_twice) and complete
-            if not complete:
+            if not descend(subset, 0, [], base_once, base_twice):
+                complete = False
                 break
-        if found or not complete:
+        if found:
             break
     found.sort(key=Combination.rank)
     return found[:limit], complete

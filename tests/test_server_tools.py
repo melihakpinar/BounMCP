@@ -1,4 +1,6 @@
+import re
 from datetime import date
+from pathlib import Path
 
 import pytest
 from mcp import Client
@@ -6,6 +8,7 @@ from mcp import Client
 from bounmcp import server
 from bounmcp.db import (
     connect,
+    has_surname,
     insert_quota,
     replace_exams,
     replace_hss_list,
@@ -264,11 +267,11 @@ async def planner(tmp_path, monkeypatch):
 async def test_hss_options_that_fit_the_schedule(planner):
     r = await planner.call_tool("boun_get_elective_options", {"current_sections": ["CMPE443.01"]})
     sc = r.structured_content
-    found = {c["code"]: c["sections"][0]["groups_to_avoid"] for c in sc["courses"]}
+    found = {c["code"]: c["sections"][0]["groups"] for c in sc["courses"]}
     assert found == {
-        "HIST102": ["CMPE443.01 LAB 1"],
-        "HIST105": [],
-        "HIST106": ["HIST106.01 PS 1"],
+        "HIST102": ["CMPE443.01 LAB 2"],
+        "HIST105": ["CMPE443.01 LAB 1"],
+        "HIST106": ["CMPE443.01 LAB 1", "HIST106.01 PS 2"],
     }
     assert sc["hidden_conflicts"] == 3 and sc["total"] == 3 and sc["list_date"] == "2025-09-15"
     assert sc["courses"][0]["sections"][0]["times"] == ["T 13:00-14:50 R"]
@@ -432,3 +435,84 @@ async def test_instructor_info_over_terms(client):
     assert "CMPE690" not in courses
     r = await client.call_tool("boun_get_instructor_info", {"name": "Nobody Here"})
     assert r.is_error is True and "surname" in r.content[0].text
+
+
+async def _ask(path, monkeypatch, sections, tool, args):
+    conn = connect(path)
+    upsert_departments(conn, TERM, [Department(short_name="CMPE", name="COMPUTER ENGINEERING")])
+    by_dept = {}
+    for s in sections:
+        by_dept.setdefault(s.short_name, []).append(s)
+    for dept, group in by_dept.items():
+        replace_sections(conn, TERM, dept, group)
+    conn.close()
+    monkeypatch.setenv("BOUNMCP_DB", str(path))
+    async with Client(server.mcp, raise_exceptions=False) as c:
+        return (await c.call_tool(tool, args)).structured_content
+
+
+@pytest.mark.anyio
+async def test_free_day_hides_the_dropped_lab_group(tmp_path, monkeypatch):
+    course = _section("CMPE443", [("LEC", 1, "M", 1), ("LAB", 1, "T", 6), ("LAB", 2, "F", 7)])
+    for args in ({"courses": ["CMPE443"]}, {"courses": ["CMPE999"], "keep_sections": ["CMPE443.01"]}):
+        sc = await _ask(tmp_path / "a.sqlite", monkeypatch, [course], "boun_plan_semester", {**args, "free_days": ["F"]})
+        assert sc["plans"][0]["sections"][0]["times"] == ["M 09:00-09:50 R", "LAB 1 T 14:00-14:50 R"]
+        assert "cannot avoid" not in sc["note"]
+
+
+@pytest.mark.anyio
+async def test_kept_section_on_a_free_day_is_reported(tmp_path, monkeypatch):
+    sections = [_section("CMPE443", [("LEC", 1, "F", 1)]), _section("CMPE480", [("LEC", 1, "M", 1)])]
+    sc = await _ask(tmp_path / "a.sqlite", monkeypatch, sections, "boun_plan_semester",
+                    {"courses": ["CMPE480"], "keep_sections": ["CMPE443.01", "cmpe443.1"], "free_days": ["F"]})
+    assert [s["section"] for s in sc["plans"][0]["sections"]] == ["CMPE443.01", "CMPE480.01"]
+    assert "CMPE443.01 cannot avoid F" in sc["note"]
+
+
+@pytest.mark.anyio
+async def test_only_one_management_pool_course_is_offered(tmp_path, monkeypatch):
+    sections = [_section("AD403", [("LEC", 1, "M", 1)]), _section("AD407", [("LEC", 1, "T", 1)]), _section("EE313", [("LEC", 1, "W", 1)])]
+    path = tmp_path / "a.sqlite"
+    sc = await _ask(path, monkeypatch, sections, "boun_plan_semester", {"courses": ["CC", "CC"], "department": "CMPE"})
+    assert [s["section"] for s in sc["plans"][0]["sections"]] == ["AD403.01", "EE313.01"]
+    for have in ({"taken": ["AD403"]}, {"current_sections": ["AD403.01"]}):
+        sc = await _ask(path, monkeypatch, sections, "boun_get_elective_options", {"pool": "CC", "department": "CMPE", **have})
+        assert [c["code"] for c in sc["courses"]] == ["EE313"]
+
+
+@pytest.mark.anyio
+async def test_overlap_with_the_chosen_group_is_not_avoidable(tmp_path, monkeypatch):
+    sections = [_section("CMPE481", [("LAB", 1, "Th", 5), ("LAB", 1, "Th", 6), ("LAB", 2, "Th", 5)]),
+                _section("CMPE480", [("LEC", 1, "Th", 5), ("LEC", 1, "Th", 6)])]
+    sc = await _ask(tmp_path / "a.sqlite", monkeypatch, sections, "boun_check_schedule_conflicts", {"sections": ["CMPE481.01", "CMPE480.01"]})
+    assert sc["conflict_hours"] == 1 and sc["groups"] == ["CMPE481.01 LAB 2"]
+    assert [(c["slot"], c["kind_a"], c["avoidable"]) for c in sc["conflicts"]] == [(5, "LAB 2", False), (6, "LAB 1", True)]
+
+
+@pytest.mark.anyio
+async def test_cell_with_two_rooms_occupies_both(tmp_path, monkeypatch):
+    course = _section("CMPE443", [("LEC", 1, "M", 1), ("LEC", 1, "T", 1), ("LEC", 1, "W", 1)])
+    for meeting, room in zip(course.meetings, ["ET B513,ET B513", "ET B509", "N/A"], strict=True):
+        meeting.room = room
+    path = tmp_path / "a.sqlite"
+    sc = await _ask(path, monkeypatch, [course], "boun_find_empty_room", {"day": "M", "slot": 1})
+    assert sc["rooms"] == ["ET B509"]
+    sc = await _ask(path, monkeypatch, [course], "boun_get_room_schedule", {"room": "et b513"})
+    assert len(sc["meetings"]) == 1
+
+
+def test_surname_matches_whole_words_only():
+    assert has_surname("OĞUZ AK", "AK") and has_surname("ZEYNEP ATAY GÖK", "ATAY GÖK")
+    assert not has_surname("YAVUZ AKPINAR", "AK") and not has_surname("OĞUZ AK", "")
+
+
+@pytest.mark.anyio
+async def test_synthesis_is_not_a_thesis(tmp_path, monkeypatch):
+    sections = [_section("EE574", [], name="NETWORK SYNTHESIS"), _section("EE690", [], name="MS THESIS"), _section("EE590", [], name="DIRECTED STUDY")]
+    sc = await _ask(tmp_path / "a.sqlite", monkeypatch, sections, "boun_get_instructor_info", {"name": "X Y"})
+    assert [c["code"] for c in sc["instructors"][0]["courses"]] == ["EE574"]
+
+
+def test_curriculum_notes_name_existing_tools():
+    for path in Path(server.__file__).parent.joinpath("curricula").glob("*.json"):
+        assert set(re.findall(r"boun_\w+", path.read_text("utf-8"))) <= EXPECTED_TOOLS
