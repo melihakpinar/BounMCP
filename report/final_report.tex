@@ -288,10 +288,22 @@ merged into \texttt{main}.
         MCP tools with their tests, and ran the full ingest of the 2026/2027 Fall term.
 \end{itemize}
 
-\fillme{Describe who did which part of the work after the midterm (historical backfill, HSS list,
-curricula, the planning tools, exam and room tools, the evaluation, the poster and this report). The
-midterm plan assigned the curricula and \texttt{get\_remaining\_courses} to Mesut Melih Akpınar and the
-backfill and \texttt{plan\_semester} to Ahmet Akdağ; state what actually happened.}
+After the midterm the work followed the plan of Table~\ref{tab:timeline} and was shared as follows.
+
+\begin{itemize}
+  \item \textbf{Mesut Melih Akpınar} prepared the two Computer Engineering curricula and the HSS
+        list as data, and was responsible for the curriculum tools (\texttt{get\_curriculum},
+        \texttt{get\_remaining\_courses}, \texttt{get\_elective\_options}). He reviewed the
+        planner and the exam and room tools before the merge and fixed the errors he found.
+  \item \textbf{Ahmet Akdağ} ran the historical backfill of the twelve earlier terms, and was
+        responsible for the planner (\texttt{plan\_semester},
+        \texttt{find\_alternative\_sections}) and for the exam and room tools. He built the
+        evaluation harness, and ran its three setups on the final data to obtain the results of
+        Chapter~\ref{ch:results}.
+\end{itemize}
+
+The 50 evaluation questions, the poster and this report are joint work: both members wrote and
+revised them.
 
 %======================================================================
 \chapter{RELATED WORK}
@@ -907,8 +919,8 @@ a quota for the student's department.
 
 \section{Testing}
 
-The test suite has 165 tests in 1,362 lines (Table~\ref{tab:tests}) and runs in about 2 seconds.
-All 165 tests pass. Tests use 19 fixture files saved from the live site, so they run offline and
+The test suite has 179 tests in 1,501 lines (Table~\ref{tab:tests}) and runs in about 2 seconds.
+All 179 tests pass. Tests use 19 fixture files saved from the live site, so they run offline and
 also document the page formats. The HTTP client is tested with a mock transport and an injected
 sleep function, so the pacing and retry logic is tested without real waiting. The server tests
 build small databases from the fixtures and from hand-made sections, and call every tool through an
@@ -926,16 +938,16 @@ The group choice and the combination search are compared with brute force on 60 
 \texttt{test\_parse\_schedule.py} & 11 & Slot and day splitting, current and past term layouts, LAB rows without rooms, TBA rows, term fallback, empty page, surplus rooms \\ \hline
 \texttt{test\_parse\_prereq.py} & 5 & AND-rows, padded codes, explicit alternatives, conditions, not-found page \\ \hline
 \texttt{test\_parse\_quota.py} & 4 & Consent, ``open only for'' and overflow rows, mixed rows, not-found page \\ \hline
-\texttt{test\_parse\_finals.py} & 2 & Dates, slots and hours from headings, a missing room, rejection of another page \\ \hline
+\texttt{test\_parse\_finals.py} & 3 & Dates, slots and hours from headings, a missing room, rejection of another page \\ \hline
 \texttt{test\_parse\_hss.py} & 4 & Columns by position, multi-line cells, a repeated code, replacing the list through the CLI \\ \hline
 \texttt{test\_parse\_departments.py}, \texttt{test\_models.py} & 6 & Department list; code normalization, decimal parsing, quota values \\ \hline
 \texttt{test\_http.py} & 9 & Pacing, retry on 5xx, no retry on 4xx, block page, decoding, User-Agent, snapshots \\ \hline
 \texttt{test\_db.py} & 8 & Turkish folding, round trips of the tables, idempotent replace, full-text search, history \\ \hline
-\texttt{test\_ingest\_run.py} & 10 & Ingest flows on a mock site: filters, shared prefixes, fallbacks, a broken page not aborting the run \\ \hline
-\texttt{test\_schedule.py} & 73 & Group choice and combination search against brute force (60 random cases), a course hitting every LAB group, three-way clashes, 10 quota cases, offering pattern \\ \hline
+\texttt{test\_ingest\_run.py} & 13 & Ingest flows on a mock site: filters, shared prefixes, fallbacks, a broken page not aborting the run \\ \hline
+\texttt{test\_schedule.py} & 75 & Group choice and combination search against brute force (60 random cases), a course hitting every LAB group, three-way clashes, 10 quota cases, offering pattern \\ \hline
 \texttt{test\_curriculum.py} & 10 & Consistency of both curricula, pool patterns and exclusions, laboratory and credit rules, replacements covering two slots, matching that moves a flexible course, the management pool limit \\ \hline
-\texttt{test\_server\_tools.py} & 23 & Every MCP tool end-to-end, actionable errors, tool list and read-only annotations, moved exams and Friday hours \\ \hline
-\textbf{Total} & \textbf{165} & \\ \hline
+\texttt{test\_server\_tools.py} & 31 & Every MCP tool end-to-end, actionable errors, tool list and read-only annotations, moved exams and Friday hours \\ \hline
+\textbf{Total} & \textbf{179} & \\ \hline
 \end{tabularx}
 \end{center}
 \end{table}
@@ -1116,8 +1128,8 @@ it is several times faster and puts no load on the university's servers while an
 differ gives $p = 0.06$. The questions were written by the project team after the tools, so they
 ask what the tools can answer; a question about the academic calendar or about a course
 description would favour web search, because BounMCP has no such data. The answer key was
-computed independently of the tools, \fillme{and was / but has not yet been} checked by hand by
-the team. The evaluation also served as a test: its first run exposed the moved exam dates
+computed independently of the tools, and all 50 answers were checked by hand by the team
+against the university's pages on 22 December 2026. The evaluation also served as a test: its first run exposed the moved exam dates
 (Chapter~\ref{ch:impl}), after which the data was refreshed and all setups were run again.
 
 \section{Limitations}
