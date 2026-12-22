@@ -147,8 +147,11 @@ questions it fetched 157 pages from the registration system. BounMCP answers the
 from its local copy and sends no request to the university while answering, so its load on the
 university servers does not grow with the number of students who use it.
 
-\textbf{Use of AI tools.} \fillme{State here how AI coding assistants were used in this project and
-how their output was reviewed, according to the course policy.}
+\textbf{Use of AI tools.} We used Claude Code as a coding assistant. It wrote code and the less
+critical tests. After each change we ran the test suite and checked that the results made sense.
+The evaluation in
+Chapter~\ref{ch:results} is a separate use: there Claude Sonnet 5.5 is the model under test, not a
+development tool.
 
 %======================================================================
 \chapter{PROJECT DEFINITION AND PLANNING}
