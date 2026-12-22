@@ -1,0 +1,133 @@
+{
+  "department": "CMPE",
+  "version": "pre-2025",
+  "title": "Curriculum (Pre-2025)",
+  "source_url": "https://cmpe.bogazici.edu.tr/undergraduate/curriculum-pre-2025/",
+  "retrieved": "2026-12-17",
+  "semesters": [
+    {
+      "number": 1,
+      "slots": [
+        {"code": "MATH101", "pool": null, "title": "Calculus I", "credits": "4", "ects": "6"},
+        {"code": "PHYS121", "pool": null, "title": "Introductory Mechanics & Thermodynamics", "credits": "4", "ects": "8"},
+        {"code": "CHEM105", "pool": null, "title": "Fundamentals of Chemistry", "credits": "4", "ects": "6"},
+        {"code": "CMPE150", "pool": null, "title": "Introduction to Computing", "credits": "3", "ects": "5", "accepts": ["CMPE101"], "note": "CMPE101 replaces CMPE150 starting from Autumn 2026."},
+        {"code": "EC101", "pool": null, "title": "Principles of Microeconomics", "credits": "3", "ects": "6"}
+      ]
+    },
+    {
+      "number": 2,
+      "slots": [
+        {"code": "MATH102", "pool": null, "title": "Calculus II", "prerequisites": ["MATH101"], "credits": "4", "ects": "6"},
+        {"code": "PHYS201", "pool": null, "title": "Physics III", "prerequisites": ["PHYS121"], "credits": "4", "ects": "6"},
+        {"code": null, "pool": "HSS", "title": "Humanities and Social Sciences Elective", "credits": "3-4", "ects": "5-6"},
+        {"code": "CMPE160", "pool": null, "title": "Introduction to Object Oriented Programming", "prerequisites": ["CMPE150"], "credits": "4", "ects": "8"},
+        {"code": "EC102", "pool": null, "title": "Principles of Macroeconomics", "prerequisites": ["EC101"], "credits": "3", "ects": "6"}
+      ]
+    },
+    {
+      "number": 3,
+      "slots": [
+        {"code": "MATH201", "pool": null, "title": "Matrix Theory", "credits": "4", "ects": "5"},
+        {"code": "PHYS202", "pool": "XSCI", "title": "Physics IV", "prerequisites": ["PHYS201"], "credits": "4", "ects": "6", "note": "Science Elective courses replace PHYS202 starting from Spring 2026."},
+        {"code": "EE210", "pool": null, "title": "Introduction to Electrical Engineering", "credits": "3", "ects": "6"},
+        {"code": "CMPE220", "pool": null, "title": "Discrete Computational Structures", "credits": "3", "ects": "5"},
+        {"code": "CMPE250", "pool": null, "title": "Data Structures and Algorithms", "prerequisites": ["CMPE160"], "credits": "4", "ects": "6"},
+        {"code": "TK221", "pool": "TKF", "title": "Turkish for Native Speakers I", "credits": "2", "ects": "3", "note": "Foreign students take TKF courses in place of TK221/TK222."}
+      ]
+    },
+    {
+      "number": 4,
+      "slots": [
+        {"code": "MATH202", "pool": null, "title": "Differential Equations", "prerequisites": ["MATH201"], "credits": "4", "ects": "7"},
+        {"code": "EE212", "pool": null, "title": "Introduction to Electronic Engineering", "prerequisites": ["EE210"], "credits": "3", "ects": "4"},
+        {"code": "CMPE230", "pool": null, "title": "Systems Programming", "prerequisites": ["CMPE160"], "credits": "4", "ects": "6"},
+        {"code": "CMPE240", "pool": null, "title": "Digital Systems", "credits": "4", "ects": "6", "accepts": ["CMPE142"], "note": "CMPE142 replaces CMPE240 starting from Spring 2027."},
+        {"code": "CMPE260", "pool": null, "title": "Principles of Programming Languages", "prerequisites": ["CMPE250"], "credits": "3", "ects": "5", "accepts": ["CMPE320"], "note": "CMPE320 replaces CMPE260 starting from Spring 2027."},
+        {"code": "TK222", "pool": "TKF", "title": "Turkish for Native Speakers II", "credits": "2", "ects": "3", "note": "Foreign students take TKF courses in place of TK221/TK222."}
+      ]
+    },
+    {
+      "number": 5,
+      "slots": [
+        {"code": "CMPE300", "pool": null, "title": "Analysis of Algorithms", "prerequisites": ["CMPE250"], "credits": "3", "ects": "5"},
+        {"code": "CMPE322", "pool": null, "title": "Operating Systems", "prerequisites": ["CMPE250"], "credits": "4", "ects": "6"},
+        {"code": "CMPE343", "pool": null, "title": "Introduction to Probability and Statistics for Computer Engineers", "prerequisites": ["MATH101"], "credits": "3", "ects": "6"},
+        {"code": "CMPE344", "pool": null, "title": "Computer Organization", "prerequisites": ["CMPE240"], "credits": "4", "ects": "6", "accepts": ["CMPE244"], "note": "CMPE244 replaces CMPE344 starting from Spring 2027."},
+        {"code": "IE310", "pool": null, "title": "Operations Research", "prerequisites": ["MATH201"], "credits": "4", "ects": "5"},
+        {"code": "HTR311", "pool": null, "title": "History of the Turkish Republic I", "credits": "2", "ects": "3", "accepts": ["HTR405"], "note": "Foreign students take HTR405/HTR406 in place of HTR311/HTR312."}
+      ]
+    },
+    {
+      "number": 6,
+      "slots": [
+        {"code": "CMPE321", "pool": null, "title": "Introduction to Database Systems", "prerequisites": ["CMPE250"], "credits": "4", "ects": "6", "accepts": ["CMPE222"], "note": "CMPE222 replaces CMPE321 starting from Spring 2028."},
+        {"code": "CMPE350", "pool": null, "title": "Formal Languages and Automata Theory", "prerequisites": ["CMPE220"], "credits": "3", "ects": "5"},
+        {"code": "CMPE352", "pool": null, "title": "Fundamentals of Software Engineering", "credits": "2", "ects": "4", "accepts": ["CMPE354"], "note": "CMPE354 replaces CMPE352 starting from Spring 2026 (CMPE354 covers both CMPE352 and CMPE451)."},
+        {"code": "CMPE362", "pool": null, "title": "Introduction to Signal Processing for Computer Engineers", "prerequisites": ["MATH202"], "credits": "3", "ects": "6"},
+        {"code": "IE306", "pool": null, "title": "Systems Simulation", "prerequisites": ["CMPE343"], "credits": "4", "ects": "7"},
+        {"code": "HTR312", "pool": null, "title": "History of the Turkish Republic II", "credits": "2", "ects": "3", "accepts": ["HTR406"], "note": "Foreign students take HTR405/HTR406 in place of HTR311/HTR312."}
+      ]
+    },
+    {
+      "number": 7,
+      "slots": [
+        {"code": "CMPE443", "pool": null, "title": "Principles of Embedded Systems Design", "prerequisites": ["CMPE240"], "credits": "4", "ects": "6", "accepts": ["CMPE346"], "note": "CMPE346 replaces CMPE443 starting from Autumn 2028."},
+        {"code": "CMPE451", "pool": null, "title": "Project Development in Software Engineering", "prerequisites": ["CMPE321", "CMPE352"], "credits": "2", "ects": "5", "accepts": ["CMPE354"], "note": "CMPE354 replaces CMPE451 starting from Spring 2026 (CMPE354 covers both CMPE352 and CMPE451)."},
+        {"code": null, "pool": "CC_CMPE", "title": "Complementary Course Elective", "credits": "3-4", "ects": "6"},
+        {"code": null, "pool": "CC_CMPE", "title": "Complementary Course Elective", "credits": "3-4", "ects": "6"},
+        {"code": null, "pool": "CC_CMPE", "title": "Complementary Course Elective", "credits": "3-4", "ects": "6"}
+      ]
+    },
+    {
+      "number": 8,
+      "slots": [
+        {"code": "CMPE492", "pool": null, "title": "Computer Engineering Design Project", "prerequisites": ["SENIOR"], "credits": "4", "ects": "8"},
+        {"code": null, "pool": "HSS", "title": "Humanities and Social Sciences Elective", "credits": "3", "ects": "6"},
+        {"code": null, "pool": "CC", "title": "Complementary Course Elective", "credits": "3-4", "ects": "6"},
+        {"code": null, "pool": "CC", "title": "Complementary Course Elective", "credits": "3-4", "ects": "6"},
+        {"code": null, "pool": "CC", "title": "Complementary Course Elective", "credits": "3-4", "ects": "6"}
+      ]
+    }
+  ],
+  "pools": {
+    "CC_CMPE": {
+      "title": "Complementary Course Elective from CMPE",
+      "source_url": "https://cmpe.bogazici.edu.tr/undergraduate/curriculum-pre-2025/",
+      "include": ["CMPE4XX", "CMPE5XX"],
+      "exclude": ["CMPE443", "CMPE451", "CMPE492", "CMPE400"],
+      "note": "At least three Complementary Course Electives must be CMPE4XX/CMPE5XX; the semester they are taken in is free. CMPE5XX needs senior standing or a GPA of at least 2.40."
+    },
+    "CC": {
+      "title": "Complementary Course Elective",
+      "source_url": "https://cmpe.bogazici.edu.tr/docs/undergraduate/cc-electives/",
+      "include": ["CMPE4XX", "CMPE5XX", "BIO101", "BIO121", "BIO152", "BIO252", "BIO430", "BIO48B", "BM402", "BM519", "BM554", "BM586", "BM595", "CE245", "CE371", "CE381", "ENGG110", "COGS500", "EC48T", "EE3XX", "EE4XX", "EE5XX", "IE3XX", "IE4XX", "IE5XX", "LING101", "LING102", "LING111", "LING202", "LING203", "LING488", "LING48N", "LING48T", "LING580", "MATH291", "MATH3XX", "MATH4XX", "MATH5XX", "PHIL105", "PHIL131", "PHIL132", "PHIL331", "PHIL522", "PHYS311", "PHYS312", "PHYS325", "PHYS411", "PHYS412", "PHYS48B", "PHYS494", "PHYS497", "PSY222", "PSY271", "PSY326", "PSY327", "PSY328", "PSY484", "SOC490", "STS205"],
+      "exclude": ["CMPE443", "CMPE451", "CMPE492", "EE301", "EE310", "EE311", "EE312", "EE411", "EE412", "EE444", "EE486", "EE588", "EE484", "IE306", "IE310", "IE320", "IE341", "IE504", "MATH310", "MATH344", "CMPE400"],
+      "limited": ["AD403", "AD407", "AD432", "AD440", "AD452", "AD462", "AD482", "AD49B", "AD574", "EC203", "EC205", "EC206", "EC331", "EE484", "ENG493"],
+      "limited_max": 1,
+      "note": "At most one course from the Management Pool (AD, EC, EE484, ENG493) counts. Any PHYS quantum computation elective is also accepted but is not checked here. CMPE5XX needs senior standing or a GPA of at least 2.40."
+    },
+    "XSCI": {
+      "title": "Science Elective",
+      "source_url": "https://cmpe.bogazici.edu.tr/docs/undergraduate/science-electives/",
+      "include": ["BIOXXX", "CHEMXXX", "MATHXXX", "PHYS150", "PHYS177", "PHYS180", "PHYS197", "PHYS198", "PHYS202", "PHYS221", "PHYS301", "PHYS302", "PHYS311", "PHYS312", "PHYS345", "PHYS346", "PHYS371", "PHYS380", "PHYS401", "PHYS402", "PHYS407", "PHYS408", "PHYS410", "PHYS411", "PHYS421", "PHYS422", "PHYS449", "PHYS452", "PHYS458", "PHYS462", "PHYS466", "PHYS472"],
+      "exclude": ["BIO491", "BIO492", "CHEM101", "CHEM161", "CHEM473", "CHEM474", "CHEM475", "CHEM476", "MATH105", "MATH106", "MATH162", "MATH401", "MATH490"],
+      "credits": [3, 4],
+      "no_laboratory": true,
+      "note": "Only non-laboratory 3 or 4 credit courses count. A course with more laboratory than lecture hours is treated as a laboratory course."
+    },
+    "HSS": {
+      "title": "Humanities and Social Sciences Elective",
+      "source_url": "https://cmpe.bogazici.edu.tr/undergraduate/electives/",
+      "hss_list": true,
+      "note": "From the list the university announces each semester; see boun_get_elective_options with pool='HSS'."
+    },
+    "TKF": {
+      "title": "Turkish for Foreigners",
+      "source_url": "https://cmpe.bogazici.edu.tr/undergraduate/curriculum/",
+      "include": ["TKFXXX"],
+      "note": "Foreign students take TKF courses in place of TK221/TK222."
+    }
+  },
+  "notes": ["[a] The course CMPE101 will replace CMPE150 starting from the Autumn 2026 semester.", "[b] The course CMPE142 will replace CMPE240 starting from the Spring 2027 semester.", "[c] The course CMPE222 will replace CMPE321 starting from the Spring 2028 semester.", "[d] The course CMPE244 will replace CMPE344 starting from the Spring 2027 semester.", "[e] The course CMPE320 will replace CMPE260 starting from the Spring 2027 semester.", "[f] The course CMPE346 will replace CMPE443 starting from the Autumn 2028 semester.", "[g] The course CMPE354 will replace CMPE352 and CMPE451 starting from the Spring 2026 semester.", "[h] Science Elective courses will replace PHYS202 starting from the Spring 2026 semester. These courses must be selected from the List of Science Elective Courses.", "[i] Complementary Course Elective courses must be selected from the List of Complementary Courses. At least three Complementary Course Elective courses must be from the CMPE department.", "[j] Humanities and Social Sciences Elective courses must be selected from the List announced by the university each semester.", "[k1] Foreign students must take TKF courses in place of TK221/TK222.", "[k2] Foreign students must take HTR405/HTR406 in place of HTR311/HTR312."]
+}

@@ -14,6 +14,7 @@ import httpx
 from bounmcp import db
 from bounmcp.ingest.http import RegClient, prereq_params, quota_params, sch_params
 from bounmcp.ingest.parse_departments import parse_departments
+from bounmcp.ingest.parse_finals import FinalsLayoutError, parse_finals
 from bounmcp.ingest.parse_prereq import parse_prerequisites
 from bounmcp.ingest.parse_quota import parse_quota
 from bounmcp.ingest.parse_schedule import ScheduleFallback, parse_schedule
@@ -134,6 +135,30 @@ def run_schedule_ingest(
                     stats.errors += 1
                     log(f"[error] prereq {s.code}: {e}")
     return stats
+
+
+def run_exam_ingest(client: RegClient, conn: sqlite3.Connection, log: Log = print) -> dict[str, int]:
+    """Final and excuse exam schedules of the current term (the site publishes no other term).
+
+    Run it after a schedule ingest: whichever page was read last decides the exam dates of the sections."""
+    counts = {}
+    for kind, params in (("final", {}), ("excuse", {"p": "ex"})):
+        text = client.get_asp(
+            "/buis/General/CourseFinalProgram.aspx", params, key=f"exams/{kind}", encoding="utf-8"
+        )
+        try:
+            term, rows = parse_finals(text)
+            if kind == "final" and not rows:
+                raise FinalsLayoutError("no exam rows")
+        except FinalsLayoutError as e:
+            log(f"[error] exams {kind}: {e}; the stored schedule is kept")
+            continue
+        db.replace_exams(conn, term, kind, rows)
+        counts[kind] = len(rows)
+        log(f"[exams] {term} {kind}: {len(rows)} rows")
+        if kind == "final":
+            counts["moved"] = db.sync_exam_dates(conn, term)
+    return counts
 
 
 def _catalog_item(item: dict[str, Any]) -> CatalogCourse:

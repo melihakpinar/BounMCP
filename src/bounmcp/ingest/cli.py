@@ -8,7 +8,8 @@ from pathlib import Path
 
 from bounmcp import db
 from bounmcp.ingest.http import Blocked, RegClient
-from bounmcp.ingest.run import run_catalog_ingest, run_schedule_ingest
+from bounmcp.ingest.parse_hss import parse_hss_pdf
+from bounmcp.ingest.run import run_catalog_ingest, run_exam_ingest, run_schedule_ingest
 
 
 def _log(msg: str) -> None:
@@ -30,6 +31,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = sub.add_parser("catalog", help="course catalog from /backend/api/dersler")
     c.add_argument("--bolum-kod", type=int, help="restrict to one backend bolumKod")
+
+    sub.add_parser("exams", help="final and excuse exam schedules of the current term, with rooms; run it after `schedule`")
+
+    h = sub.add_parser("hss", help="HSS elective list from the PDF published on ogrenciler.bogazici.edu.tr")
+    h.add_argument("--pdf", required=True, help="path to 'HSS Courses - Full List' PDF")
     return p
 
 
@@ -37,6 +43,14 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     Path(args.db).parent.mkdir(parents=True, exist_ok=True)
     conn = db.connect(args.db)
+    if args.command == "hss":
+        try:
+            hss = parse_hss_pdf(args.pdf)
+            db.replace_hss_list(conn, hss)
+        finally:
+            conn.close()
+        _log(f"done: {len(hss.courses)} HSS courses (list dated {hss.list_date})")
+        return 0
     client = RegClient(Path(args.snapshots), min_interval=args.interval)
     try:
         if args.command == "schedule":
@@ -45,6 +59,11 @@ def main(argv: list[str] | None = None) -> int:
                 client, conn, args.term, depts, with_quotas=args.quotas, with_prereqs=args.prereqs, log=_log
             )
             _log(f"done: {stats}")
+        elif args.command == "exams":
+            counts = run_exam_ingest(client, conn, log=_log)
+            _log(f"done: {counts}")
+            if "final" not in counts:
+                return 1
         else:
             n = run_catalog_ingest(client, conn, args.bolum_kod, log=_log)
             _log(f"done: {n} catalog courses")

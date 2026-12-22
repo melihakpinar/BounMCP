@@ -124,3 +124,33 @@ class CatalogCourse(BaseModel):
     tul: str | None
     bolum_kod: int | None
     syllabus_id: int | None
+
+
+class HssCourse(BaseModel):
+    """One row of the university's Humanities and Social Sciences elective list."""
+
+    code: str
+    name: str
+    department: str
+    credits: float | None
+    ects: float | None
+    prereq_note: str | None
+    description: str | None
+
+
+class HssList(BaseModel):
+    source: str
+    list_date: date | None
+    courses: list[HssCourse]
+
+
+class ExamRow(BaseModel):
+    """One line of the published exam schedule; a course has one line per instructor."""
+
+    code: str
+    date: date
+    slot: int
+    time: str  # '09:00-12:00', as printed in the slot heading
+    instructor: str  # surname as printed
+    enrolled: int | None
+    room: str

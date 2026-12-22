@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 import pytest
@@ -97,3 +98,18 @@ def test_empty_page_returns_empty_list():
         )
         == []
     )
+
+
+def test_surplus_rooms_do_not_break_the_page():
+    """Seen on the 2023/2024-2 CET page: 10 rooms for 4 meetings used to abort the whole department."""
+    html = fixture_text("sch_cmpe.html")
+    normal = _cmpe_current()
+    first = normal[0]
+    rooms = [m.room for m in first.meetings if m.kind == "LEC"]
+    span = re.search(r"<span[^>]*onclick[^>]*>.*?</span>", html, re.S).group(0)
+    broken = html.replace(span, span * 5, 1)
+    assert broken != html
+    sections = parse_schedule(broken, expected_term="2026/2027-1", expected_short_name="CMPE")
+    assert len(sections) == len(normal)
+    assert len([m for m in sections[0].meetings if m.kind == "LEC"]) == len(rooms)
+    assert any("rooms for" in w for s in sections for w in s.warnings)

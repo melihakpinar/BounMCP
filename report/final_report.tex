@@ -1,0 +1,1254 @@
+\documentclass[a4paper,12pt]{report}
+\usepackage{styles/fbe_tez}
+\usepackage[utf8x]{inputenc} % To use Unicode (e.g. Turkish) characters
+\usepackage[T1]{fontenc}
+\usepackage{lmodern} % vector T1 fonts (Computer Modern look) so Turkish letters render and copy correctly
+\renewcommand{\labelenumi}{(\roman{enumi})}
+\usepackage{amsmath, amsthm, amssymb}
+ % Some extra symbols
+\usepackage[bottom]{footmisc}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{graphicx}
+\usepackage{longtable}
+\graphicspath{{figures/}} % Graphics will be here
+
+\usepackage{multirow}
+\usepackage{subfigure}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, shapes.multipart, fit, calc, backgrounds}
+
+% Placeholders that the team must fill in before submission
+\newcommand{\fillme}[1]{\textcolor{red}{[#1]}}
+
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+
+\tikzset{
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, inner sep=4pt, font=\small},
+  store/.style={draw, cylinder, shape border rotate=90, aspect=0.2, align=center, minimum height=12mm, minimum width=24mm, font=\small},
+  arr/.style={-{Stealth[length=2.5mm]}, thick},
+  darr/.style={-{Stealth[length=2.5mm]}, thick, dashed},
+  ent/.style={draw, rectangle split, rectangle split parts=2, align=left, font=\scriptsize, inner sep=3pt, rectangle split part fill={black!10, white}},
+  uc/.style={draw, ellipse, align=center, font=\scriptsize, minimum width=34mm, minimum height=8mm, inner sep=1pt},
+  act/.style={draw, rounded corners=6pt, align=center, font=\scriptsize, minimum width=58mm, minimum height=7mm},
+  dec/.style={draw, diamond, aspect=2.6, align=center, font=\scriptsize, inner sep=1pt},
+}
+
+\begin{document}
+
+% Title Page
+\title{CMPE 492 \\ BounMCP: A Model Context Protocol Server for Course Planning at Boğaziçi University}
+\author{
+Ahmet Akdağ \\
+Mesut Melih Akpınar \\ \\
+Advisor: \\
+Can Özturan
+}
+\date{}
+\maketitle{}
+\pagenumbering{roman}
+\tableofcontents
+
+%======================================================================
+\chapter{INTRODUCTION}
+\pagenumbering{arabic}
+
+Every term, Boğaziçi University students build their schedule from several separate
+web pages. The registration system lists the sections a department offers, a second page
+shows the quota of each section, a third shows the prerequisites of each course, and the
+undergraduate catalogue, the department web sites, the final exam schedule and the academic
+calendar each live somewhere else. The questions students actually ask, such as
+``\emph{Which courses can I take this term without a time conflict?}'',
+``\emph{Do I satisfy the prerequisites of MATH202?}'' or
+``\emph{Is CMPE150 open to my department?}'', need data from several of these pages at once.
+Answering them today is manual work, and mistakes found during add/drop week are costly.
+
+Large language model (LLM) assistants are a natural interface for such questions, but on their
+own they do not know the current term's sections, rooms or quotas, and they tend to invent
+plausible but wrong answers when asked \cite{ji2023hallucination}. The Model Context Protocol
+(MCP) \cite{anthropic2024mcp, mcpspec} is an open protocol that lets an LLM client call
+external \emph{tools} that return structured data. BounMCP is an MCP server that exposes
+Boğaziçi course data as a set of read-only tools. A periodic ingest job collects the data from
+the public pages of the registration system into a local SQLite database, and the tools answer
+questions only from that database. The LLM client (for example Claude Desktop or Claude Code)
+decides which tools to call, and the answer it gives the student is grounded in the returned
+records.
+
+This final report describes the whole project: the survey of the available data sources, the
+design of the database and the tool catalogue, the ingest pipeline, the 19 MCP tools that were
+implemented, the test suite, the ingest of 13 terms, and an evaluation on 50 student questions in
+which the same model was asked with BounMCP, with web search instead, and with no tools.
+Chapter~\ref{ch:results} gives the results and Chapter~\ref{ch:conclusion} the limits of the work.
+
+\section{Broad Impact}
+
+Boğaziçi has more than 80 departments and programs in the registration system, and in the
+2026/2027 Fall term they offer 2,860 sections of 1,400 distinct courses (Chapter~\ref{ch:results}).
+Every undergraduate student goes through course selection at least twice a year, and academic
+advisors answer the same questions about conflicts, quotas and prerequisites for each of their
+advisees. A tool that answers these questions correctly in natural language can
+\begin{itemize}
+  \item reduce the time students spend cross-checking pages during registration and add/drop,
+  \item reduce failed registrations caused by unmet prerequisites, department restrictions or
+        instructor consent requirements that the student did not notice,
+  \item reduce the routine load on academic advisors, so that advising meetings can focus on
+        actual academic decisions,
+  \item make information more accessible to students who are less familiar with the system,
+        such as first-year, exchange and double-major students.
+\end{itemize}
+Because MCP is an open standard, the same server works with any MCP-capable client, and the
+approach (ingest public data, expose read-only tools) can be reused by other universities with
+similar registration systems.
+
+\section{Ethical Considerations}
+
+\textbf{Load on university servers.} All data comes from public pages that do not require a
+login. The HTTP client sends at most one request per second, identifies itself with a
+descriptive User-Agent (\texttt{BounMCP/0.1 (CMPE492 graduation project)}), retries only on
+network errors and 5xx responses with exponential back-off, and stops the whole run as soon
+as the server returns its block or reCAPTCHA page. We deliberately do not use the form at
+\path{/BUIS/General/schedule.aspx}, which is protected by reCAPTCHA; the same parameters are
+available from a public page without a captcha. Raw responses are stored as snapshots so that
+parsers can be re-run offline without contacting the server again.
+
+\textbf{Personal data.} BounMCP stores no student data. The only personal data in the database
+are instructor names, which are published on the public schedule and exam pages. The instructor
+tool returns only these names and the courses taught; e-mail addresses are not stored, and teaching
+assistants do not appear in the registration data at all. The tools do not attach any label or
+judgement to a person. The student's own course history, when
+given to a tool such as the prerequisite checker, is a tool argument only and is never stored by
+the server. This is in line with the Turkish Personal Data Protection Law (KVKK).
+
+\textbf{Correctness and responsibility.} An LLM can still misread a correct tool result. To
+limit this, every tool returns structured, typed output and an explicit note when data is
+missing (for example, the registration system shows the same page for ``no prerequisites'' and
+``no such course'', so the tool says so instead of answering ``no prerequisites''). Every
+tool is annotated as read-only, and BounMCP never registers students for courses or changes
+anything on the university side. The final decision remains with the student and their
+advisor; the documentation states that the official registration system is the authority.
+
+\textbf{Load compared with web search.} Chapter~\ref{ch:results} shows that an assistant with a
+web search tool can answer many of the same questions by reading the public pages live. For 50
+questions it fetched 157 pages from the registration system. BounMCP answers the same questions
+from its local copy and sends no request to the university while answering, so its load on the
+university servers does not grow with the number of students who use it.
+
+\textbf{Use of AI tools.} \fillme{State here how AI coding assistants were used in this project and
+how their output was reviewed, according to the course policy.}
+
+%======================================================================
+\chapter{PROJECT DEFINITION AND PLANNING}
+\label{ch:planning}
+
+\section{Project Definition}
+
+The goal of the project is to build an MCP server that lets a student ask an LLM assistant
+course planning questions about Boğaziçi University and get answers grounded in the
+university's own data. The project has three parts:
+\begin{enumerate}
+  \item \textbf{Ingest.} A command line program (\texttt{bounmcp-ingest}) that collects course
+        data from the public registration pages and stores it in a local SQLite database. It is
+        run at the start of each term and after add/drop.
+  \item \textbf{Storage.} A normalized SQLite schema with full-text search for sections,
+        meetings, quotas, prerequisites and the course catalog, kept per term so that the
+        history of offerings can be queried.
+  \item \textbf{MCP server.} A server (\texttt{bounmcp}) that exposes the database as read-only
+        MCP tools over the standard stdio and Streamable HTTP transports.
+\end{enumerate}
+The tools never query the live site. This keeps the response time low, puts no load on the
+university servers during question answering, and makes every answer reproducible from a known
+snapshot.
+
+The two main questions the finished system must answer are ``\emph{Which courses do I still need
+to take to graduate?}'' and ``\emph{Which sections can I take this term?}''. Both need the
+lower-level tools that are implemented now: course search and details, conflict checking,
+prerequisite checking, quotas and offering history. The full tool catalogue has
+31 tools in seven groups (Table~\ref{tab:catalogue}); 17 of them are implemented, together with two helper tools.
+
+\section{Project Planning}
+
+\subsection{Project Time and Resource Estimation}
+
+Table~\ref{tab:timeline} shows the plan made at the midterm and what happened. The first phase,
+the source survey, was completed on 30 October 2026 and is documented in the project's
+\texttt{TOOLS.MD} file (19 data sources, each tested with \texttt{curl}). The ingest pipeline, the
+database and the first seven tools were completed in the first week of November 2026. The work
+packages planned for 18 November -- 17 December were not done week by week as planned: they were
+completed together on 17--19 December. Two packages, the advisor list and the academic calendar,
+were dropped in favour of the evaluation, and curricula were entered for one department instead
+of three.
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Project timeline for the 2026/2027 Fall term: plan and outcome.}
+\label{tab:timeline}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|l|X|l|} \hline
+\textbf{Planned dates} & \textbf{Work package} & \textbf{Outcome} \\ \hline
+Until Oct 30 & Survey of public data sources, tool catalogue design (\texttt{TOOLS.MD}) & Done \\ \hline
+Nov 1 -- Nov 8 & Parsers, HTTP client, SQLite schema, ingest CLI, first 7 MCP tools, tests, full ingest of 2026/2027-1 & Done \\ \hline
+Nov 9 -- Nov 17 & Midterm report, advisor review & Done \\ \hline
+Nov 18 -- Nov 29 & Historical backfill (2020/2021 onwards) & Done (12 terms) \\ \hline
+ & Final exam schedule with rooms (S9), excuse exams (S10) & Done \\ \hline
+ & Curricula of 3 departments & 1 department, 2 versions \\ \hline
+ & \texttt{get\_remaining\_courses}, HSS list (S17), elective pools & Done \\ \hline
+Nov 30 -- Dec 10 & \texttt{plan\_semester} (section combination search) & Done \\ \hline
+ & Advisors (S8), academic calendar (S14) & Not done \\ \hline
+Dec 11 -- Dec 17 & Evaluation with a question set & Done (50 questions, 3 setups) \\ \hline
+ & HTTP deployment, documentation & HTTP mode works; not hosted \\ \hline
+Dec 18 -- Dec 21 & Final report, poster, video, presentation & Report and poster done \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+
+\textbf{Resources.} The project needs no paid infrastructure. It uses Python 3.12, the official
+MCP Python SDK, \texttt{httpx}, \texttt{selectolax} for HTML parsing, \texttt{pydantic} for typed
+models and SQLite with FTS5. A full ingest of one term with quotas and prerequisites takes about 4,500 HTTP requests, which
+is about 75 minutes at one request per second; the schedule of a past term alone takes 83 requests
+and about 90 seconds. The database with 13 terms is 18~MB and the raw snapshots are 68~MB, so the
+system runs on a laptop. An MCP-capable LLM client (Claude Desktop
+or Claude Code) is used for end-to-end testing.
+
+\subsection{Success Criteria}
+
+The five criteria set at the midterm and their outcome are:
+\begin{enumerate}\sloppy
+  \item \emph{The ingest of a full term completes with no parser errors, and every section listed
+        on the registration pages is in the database.} \textbf{Met} for 2026/2027-1. The backfill
+        of 12 past terms exposed one parser error on one department page, which was fixed and the
+        page fetched again (Chapter~\ref{ch:impl}).
+  \item \emph{At least 15 of the 31 designed tools are implemented and tested, including
+        \texttt{get\_remaining\_courses} and \texttt{plan\_semester}.} \textbf{Met}: 17 of the 31
+        are implemented, both planning tools among them, plus two helper tools
+        (Table~\ref{tab:catalogue}). \texttt{get\_instructor\_info} is partial: it has no e-mail
+        addresses.
+  \item \emph{On at least 50 realistic questions with checked answers, the client with BounMCP
+        answers at least 90\% correctly and clearly better than the same client without it.}
+        \textbf{Met with reservations}: 50 of 50 with BounMCP against 5 of 50 without tools.
+        Against the stronger baseline of the same client with web search (45 of 50) the difference
+        in accuracy is small; the clear differences there are time and load
+        (Chapter~\ref{ch:results}). The questions were written by the project team.
+  \item \emph{Every tool call answers in under 200~ms on a laptop.} \textbf{Met}: 2--175~ms.
+  \item \emph{The ingest never triggers the server's block page and never sends more than one
+        request per second.} \textbf{Met} over all ingest runs, about 5,500 requests in total.
+\end{enumerate}
+
+\subsection{Risk Analysis}
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Main risks identified at the midterm, their mitigations and what happened.}
+\label{tab:risks}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|X|X|X|} \hline
+\textbf{Risk} & \textbf{Mitigation} & \textbf{Outcome} \\ \hline
+Prerequisite semantics are misread (OR vs.\ AND). & Checked against live examples, covered by tests; the tool explains the rule it applied. & No error found in the evaluation (6 of 6 prerequisite questions correct). \\ \hline
+Curricula are not machine-readable and differ by department. & Start with a few departments entered semi-manually, store the version. & Happened as feared: only Computer Engineering was entered (two versions), as structured JSON generated from the department page. \\ \hline
+The LLM misinterprets a correct tool result. & Typed outputs, explicit \texttt{note} fields, evaluation. & Not observed in 50 questions. \\ \hline
+Source data is incomplete or sources disagree. & Tools say when data is missing instead of answering ``none''. & Observed: the curriculum and the registration system disagree on the prerequisite of IE306; the tool reports both. \\ \hline
+Data becomes stale. & Time-stamped snapshots. & Observed: 13 final exams were moved between two ingests. Exam dates are now synchronized with the published schedule on every ingest. \\ \hline
+The two planning tools take longer than planned. & They build on the seven tools that already work. & They were finished late (17 December), which left no time for advisors and the calendar. \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+
+\subsection{Team Work (if applicable)}
+
+The project was carried out by two students. Until the midterm the work was shared as follows.
+Both members took part in every design decision (offline ingest instead of live queries, the
+database schema, the tool conventions) and in writing this report. The repository is hosted on
+GitHub, and every change goes through a pull request that the other member reviews before it is
+merged into \texttt{main}.
+
+\begin{itemize}
+  \item \textbf{Mesut Melih Akpınar} carried out the survey of the university's data sources and
+        designed the catalogue of 31 tools, which defines the data and the logic of each tool.
+        He reviewed the implementation and improved its code quality and robustness before it
+        was merged.
+  \item \textbf{Ahmet Akdağ} implemented the ingest pipeline, the database and the first seven
+        MCP tools with their tests, and ran the full ingest of the 2026/2027 Fall term.
+\end{itemize}
+
+\fillme{Describe who did which part of the work after the midterm (historical backfill, HSS list,
+curricula, the planning tools, exam and room tools, the evaluation, the poster and this report). The
+midterm plan assigned the curricula and \texttt{get\_remaining\_courses} to Mesut Melih Akpınar and the
+backfill and \texttt{plan\_semester} to Ahmet Akdağ; state what actually happened.}
+
+%======================================================================
+\chapter{RELATED WORK}
+
+\textbf{Tool use by language models.} LLMs can be extended with external tools so that they
+retrieve facts or run computations instead of generating them. Toolformer
+\cite{schick2023toolformer} showed that a model can learn when to call simple APIs, ReAct
+\cite{yao2023react} interleaves reasoning steps with actions that query an environment, and
+Gorilla \cite{patil2023gorilla} and ToolLLM \cite{qin2024toolllm} train and evaluate models on
+calling large sets of real APIs. These works show that the quality of the tool interface (clear
+names, typed arguments, informative errors) strongly affects how reliably a model uses a tool,
+which guided the design of the BounMCP tool descriptions and error messages.
+
+\textbf{Retrieval-augmented generation.} Retrieval-augmented generation (RAG)
+\cite{lewis2020rag} grounds the output of a model in documents retrieved from an external
+store, and is the standard way to reduce hallucination on factual questions
+\cite{ji2023hallucination}. Course data, however, is mostly structured (sections, slots, quotas,
+prerequisite rules), and questions such as conflict checking need exact computation rather than
+text retrieval. BounMCP therefore uses structured tools over a relational database for this
+data, and plans to use text retrieval only for unstructured sources such as regulations.
+
+\textbf{Model Context Protocol.} MCP \cite{anthropic2024mcp, mcpspec} is an open protocol,
+introduced in November 2024, that standardizes how an LLM application discovers and calls tools
+offered by a server. A server declares each tool with a name, a description, a JSON Schema for
+the input and optionally for the output, and annotations such as ``read-only''. Because the
+protocol is client-independent, one server works with every MCP-capable assistant. BounMCP
+uses the official Python SDK and returns structured output for every tool.
+
+\textbf{Course timetabling and planning.} Building a conflict-free timetable is a classical
+constraint satisfaction problem \cite{schaerf1999survey}. University timetabling research mostly
+studies the institution's side of the problem (assigning courses to rooms and times). The
+student's side, choosing among existing sections, is a smaller search problem that can be
+solved with backtracking over the sections of the chosen courses; this is the approach used in \texttt{plan\_semester}. Existing student-facing tools at universities are usually web
+schedule builders that need the student to pick sections by hand and do not check prerequisites
+or department quotas. To our knowledge there is no tool that answers Boğaziçi course planning
+questions in natural language from the registration data.
+
+\textbf{Web search as an alternative.} Current assistants can also search the web and read pages
+during a conversation. Because the registration pages are public, this is a real alternative to a
+dedicated server, and we use it as a baseline in the evaluation. It needs no ingest and is always
+current, but every answer costs several live page reads, the model has to find and parse the right
+page each time, and computations such as the choice of laboratory groups are left to the model.
+
+%======================================================================
+\chapter{METHODOLOGY}
+
+\textbf{Source survey.} Before writing code, every candidate data source was called with
+\texttt{curl} without logging in, and its contents, parameters, encoding and limits were
+recorded. Nineteen sources were found to be usable (Table~\ref{tab:sources} lists the ones that are used). Two important findings were that the old ASP pages behind the registration web
+application are public, and that the department list page (S2) gives the exact
+\texttt{(kisaadi, bolum)} pairs the schedule page needs, which avoids the reCAPTCHA-protected
+search form.
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Data sources used by the implementation.}
+\label{tab:sources}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|c|l|X|} \hline
+\textbf{ID} & \textbf{Endpoint} & \textbf{Contents} \\ \hline
+S1 & \texttt{/scripts/sch.asp} & All sections of a department in a term: code, name, credits, ECTS, instructor, days, slots, rooms, final exam date and slot, ``Required for'', LAB and P.S. rows \\ \hline
+S2 & \texttt{/scripts/ectsdepsel.asp} & The 83 \texttt{(kisaadi, department name)} pairs \\ \hline
+S4 & \texttt{/scripts/prerequisitecheck.asp} & Prerequisite groups, alternatives, corequisites, GPA / senior / junior / consent conditions \\ \hline
+S5 & \texttt{/scripts/quotasearch.asp} & Classroom capacity, departmental quotas, ``open only for'' restrictions, instructor consent \\ \hline
+S9, S10 & \texttt{CourseFinalProgram.aspx} & Final and excuse exam schedules of the current term: date, slot hours, course, instructor, enrolled count, rooms \\ \hline
+S13 & \texttt{cmpe.bogazici.edu.tr} & Curriculum 2025 and the pre-2025 curriculum, lists of complementary and science electives (entered as JSON) \\ \hline
+S17 & HSS list (PDF) & The university's list of 487 humanities and social sciences electives with descriptions \\ \hline
+S11 & \texttt{/backend/api/...} & JSON backend of the registration application: programs and the course catalog (Turkish names, weekly hour split) \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+
+\textbf{Offline ingest instead of live queries.} The tools answer only from a local database
+that is filled by a separate ingest job. Live scraping during a conversation would be slow
+(each page takes a second at our rate limit), would put load on the university servers every
+time a student asks a question, and would make answers depend on the network. Data that changes
+during the term (quotas) is stored as time-stamped snapshots.
+
+\textbf{Robust parsing.} The source pages are old ASP pages with malformed HTML (unclosed tags,
+missing outer tables) and windows-1254 encoding. The parsers follow three rules:
+(i) columns are found by their header label, because some columns (for example
+\texttt{Quota}) appear only in the current term;
+(ii) anything unexpected raises an explicit error (\texttt{LayoutError},
+\texttt{ScheduleFallback}) instead of silently loading wrong data; and
+(iii) small inconsistencies that do not invalidate a row, such as a different number of rooms
+and meetings, are kept as per-section warnings.
+
+\textbf{Resolving the slot encoding.} On the schedule page the \texttt{Days} column is a run of
+day tokens (\texttt{M T W Th F St}) and the \texttt{Hours} column is the slot numbers
+concatenated without separators, so \texttt{TTT / 91011} means slots 9, 10 and 11, and
+\texttt{TTWW / 910910} means 9, 10, 9, 10. The parser splits the digit string into exactly as
+many slots as there are day tokens, each between 1 and 14, by enumerating every split into
+one- and two-digit tokens. If several splits are valid, it prefers the one with the most
+single-digit tokens and records an ``ambiguous hours'' warning. Slot $n$ runs from
+$(8+n)$:00 to $(8+n)$:50.
+
+\textbf{Prerequisite semantics.} A course can have several prerequisite rows, each a
+\texttt{;}-separated list. By checking live examples it was established that the courses in one
+row are alternatives (OR) and all rows must hold (AND). For example, CMPE250 has the single row
+\texttt{CMPE160;CMPE210;IE201} (three interchangeable programming courses), and MATH202 has the
+two rows \texttt{MATH101;MATH131} and \texttt{MATH201;MATH221}. A course's prerequisite rule is
+therefore a conjunctive normal form
+\begin{equation}
+  \mathrm{Prereq}(c) \;=\; \bigwedge_{g \in G(c)} \; \bigvee_{x \in g} \mathrm{passed}(x),
+\end{equation}
+where $G(c)$ is the set of rows of course $c$. The page also has a separate table of explicit
+``\texttt{A OR B}'' alternatives and a condition row (minimum GPA, senior or junior standing,
+instructor consent), which are stored separately.
+
+\textbf{Conflict counting and laboratory groups.} Two sections conflict in every
+\emph{(day, slot)} cell that both use, and the number of such cells is the number of conflicting
+hours. A section can have several parallel LAB or P.S. groups, of which a student attends one.
+The first version counted every group and so reported conflicts that the student could avoid.
+The final version chooses the groups: for sections $S$ with group choices $C_1,\dots,C_k$ it
+minimizes
+\begin{equation}
+  \mathrm{cost}(g_1,\dots,g_k) \;=\; \bigl(\,|\{c : n(c) \ge 2\}|,\; \textstyle\sum_{c} \max(0, n(c)-1)\bigr),
+\end{equation}
+compared lexicographically, where $n(c)$ is the number of attended meetings in cell $c$. The first
+component is the number of conflicting hours; the second separates a three-way clash from a two-way
+one, so that a course is not placed into an hour that already conflicts. The search is a branch and
+bound over the groups; cells are stored as bit sets, so an overlap is one integer operation. The
+schedule is acceptable if at most 2 hours conflict, the limit advisors normally accept. Final exams
+clash when two courses share the same \emph{(date, slot)}.
+
+\textbf{Section combinations.} \texttt{plan\_semester} receives course codes and elective pools.
+For every course it keeps the sections the student may take (offered, prerequisites met, a quota
+for the department, not on a day the student wants free) and backtracks over one section per
+course, cutting a branch as soon as lectures alone exceed the conflict limit. It first tries all
+courses, then all but one, and stops at the first size that has a solution, so a plan never drops
+a course unnecessarily. Plans are ranked by final exam clashes, conflicting hours and the number
+of sections that need instructor consent. Elective pools are filled afterwards with a section
+that changes neither the conflict cost nor the final exam clashes. The search is bounded by a
+step budget, and the result says whether the search was complete.
+
+\textbf{Curricula and elective pools.} A curriculum is a list of slots by semester. A slot is a
+fixed course, an elective pool, or a fixed course that a pool may replace. Official replacements
+between curriculum versions (for example CMPE354 replaces both CMPE352 and CMPE451) are stored on
+the slot. A pool is defined by code patterns (\texttt{CMPE4XX}), exclusions, allowed credits, a
+``no laboratory courses'' rule, and a limit on courses from a sub-list. Assigning a student's passed
+courses to slots is not greedy: a course can fit several pools, and a greedy choice can leave a slot
+empty that another assignment would fill. Fixed courses are assigned first and the rest is a
+maximum bipartite matching between courses and elective slots, found with augmenting paths.
+
+\textbf{Department quotas.} A section's quota page lists rows of (department, student level,
+quota). A student of department $d$ may register if no ``open only for'' or ``not open for'' rule
+excludes $d$ and some row for $d$ or for \texttt{ALL} has a non-zero quota at the student's level.
+35\% of the sections of HSS courses this term give quotas only to other departments, so without
+this rule the elective tools would propose courses the student cannot take.
+
+\textbf{Sources that disagree or change.} Two cases needed a rule. When the curriculum and the
+registration system name different prerequisites, the registration system decides and the tool
+reports the disagreement. When the schedule page and the published exam schedule give different
+exam dates, the exam schedule is newer and decides; exam hours are also read from that page,
+because they depend on the day and on the kind of exam.
+
+\textbf{Evaluation method.} The system is evaluated end to end with 50 questions
+(Appendix~\ref{app:questions}) asked to one model in three setups: with BounMCP, with web search
+and page fetching instead, and with no tools. Every question is a fresh session with the same
+system prompt and no other tools or memory. The model must end with a line
+\texttt{ANSWER:~...} in a format given with the question, or \texttt{ANSWER: UNKNOWN}. The answer
+key is computed by a separate script with plain SQL and brute-force loops, or copied from the
+department page; it does not call the tools or their modules, so an error in a tool shows up as a
+wrong answer. Scoring is automatic and exact, with three outcomes: correct, abstained and wrong.
+Open questions (``suggest a section that fits'') are checked against the set of all valid answers,
+and timetables are checked by recomputing their conflicts.
+
+\textbf{Test-driven development.} Every parser is developed against saved copies of real pages
+(fixtures), including edge cases such as a department page with no rows, a page that silently
+falls back to another term, a page from 2015, and courses with OR-groups, alternatives and
+conditions. The MCP tools are tested end-to-end through an in-memory MCP client. The two search
+algorithms are tested against brute force on random timetables.
+
+%======================================================================
+\chapter{REQUIREMENTS SPECIFICATION}
+
+\textbf{Actors.} The \emph{student} asks questions in natural language through an MCP client.
+The \emph{LLM client} (for example Claude Desktop) chooses and calls the tools. The
+\emph{maintainer} runs the ingest at the start of each term and after add/drop.
+Figure~\ref{fig:usecase} shows the use cases.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=4mm]
+  % system boundary
+  \node[uc] (u1) at (0,0) {Search courses};
+  \node[uc, below=of u1] (u2) {View course details};
+  \node[uc, below=of u2] (u3) {Check schedule conflicts};
+  \node[uc, below=of u3] (u4) {Check prerequisites};
+  \node[uc, below=of u4] (u5) {View quota and restrictions};
+  \node[uc, below=of u5] (u6) {View offering history};
+  \node[uc, below=of u6] (u7) {Plan a semester};
+  \node[uc, below=of u7] (u8) {Remaining courses, electives};
+  \node[uc, below=of u8] (u9) {Final exams, rooms, instructors};
+  \node[uc, right=14mm of u3] (m1) {Ingest a term};
+  \node[uc, below=of m1] (m2) {Ingest course catalog};
+  \node[uc, below=of m2] (m3) {Ingest exam schedules};
+  \node[uc, below=of m3] (m4) {Ingest the HSS list (PDF)};
+  \node[draw, thick, fit=(u1)(u9)(m1)(m4), inner sep=5mm, label={[font=\small\bfseries]above:BounMCP}] (sys) {};
+  % actors
+  \node[font=\small, align=center] (stu) at ($(sys.west)+(-2.0,1.2)$) {\Large$\bigcirc$\\[-1mm]\rule{0.4pt}{5mm}\\Student};
+  \node[font=\small, align=center] (llm) at ($(sys.west)+(-2.0,-2.2)$) {\fbox{LLM}\\client};
+  \node[font=\small, align=center] (mnt) at ($(sys.east)+(1.8,0)$) {\Large$\bigcirc$\\[-1mm]\rule{0.4pt}{5mm}\\Maintainer};
+  \draw[arr] (stu) -- node[left, font=\scriptsize]{asks} (llm);
+  \foreach \u in {u1,u2,u3,u4,u5,u6,u7,u8,u9} \draw (llm.east) -- (\u.west);
+  \foreach \u in {m1,m2,m3,m4} \draw (mnt.west) -- (\u.east);
+\end{tikzpicture}}
+\caption{Use case diagram.}
+\label{fig:usecase}
+\end{figure}
+
+\textbf{Functional requirements.}
+\begin{enumerate}
+  \item[FR1] The ingest shall collect all sections, meetings (lecture, LAB, P.S.), rooms and
+             final exam slots of a given term for all departments.
+  \item[FR2] The ingest shall optionally collect the quota of every section and the
+             prerequisites of every course offered in the term.
+  \item[FR3] The ingest shall collect the course catalog with Turkish names and weekly hour
+             splits.
+  \item[FR4] The server shall let the client search sections by code, name or instructor,
+             ignoring Turkish diacritics and case.
+  \item[FR5] The server shall return all sections of a course with their meetings, times, rooms
+             and final exam slot.
+  \item[FR6] The server shall report time conflicts and final exam clashes between given
+             sections and say whether the total is acceptable (at most 2 hours).
+  \item[FR7] The server shall explain the prerequisite rule of a course and, given a list of
+             passed courses, say whether it is satisfied and what is missing.
+  \item[FR8] The server shall return the capacity, departmental quotas, restrictions and consent
+             requirement of a section.
+  \item[FR9] The server shall return the terms in which a course was offered and an offering
+             pattern, and shall not claim a pattern from too little history.
+  \item[FR10] The server shall list the curriculum courses and elective slots a student still
+             needs, given the courses passed and the curriculum version.
+  \item[FR11] The server shall list the courses of an elective pool (HSS, departmental,
+             complementary, science) offered in a term, optionally only those that fit the
+             student's schedule, prerequisites and department quota.
+  \item[FR12] The server shall propose section combinations for given courses and pools,
+             choosing LAB and P.S. groups, within a conflict limit.
+  \item[FR13] The server shall return final and excuse exam dates, hours and rooms, and a
+             student's exam calendar with clashes.
+  \item[FR14] The server shall return the weekly schedule of a room, the rooms free at a given
+             time, the courses of an instructor over the ingested terms, and the catalog of a
+             department with ECTS.
+  \item[FR15] The ingest shall load the university's HSS list from its PDF and the exam schedules
+             from the public exam page.
+\end{enumerate}
+
+\textbf{Non-functional requirements.}
+\begin{enumerate}
+  \item[NFR1] All tools shall be read-only and shall not contact the live site.
+  \item[NFR2] The ingest shall send at most one request per second and shall stop on the
+              server's block page.
+  \item[NFR3] Tool calls shall answer in under 200~ms on a laptop.
+  \item[NFR4] Errors shall be actionable: they shall tell the client which tool or argument to
+              use instead.
+  \item[NFR5] The server shall support the stdio transport (local clients) and Streamable HTTP
+              (remote deployment).
+\end{enumerate}
+
+%======================================================================
+\chapter{DESIGN}
+
+\section{Information Structure}
+
+Figure~\ref{fig:er} shows the database schema. Sections and departments are stored per term so
+that several terms can live in one database. Prerequisites and catalog entries do not depend on
+the term and are linked to sections by course code; these links are logical (dashed) rather than
+foreign keys, because a course can have catalog or prerequisite data without being offered in
+the current term. Quotas are stored as time-stamped snapshots, so the history of a section's
+quota during registration is kept. Lists that are only read as a whole (for example the
+prerequisite groups or the ``Required for'' departments) are stored as JSON columns. A virtual
+FTS5 table indexes the course code, the normalized course name and the normalized instructor
+name of every section, and is kept in sync by triggers. A second FTS5 table indexes the English
+and Turkish catalog names, so a search for ``veri yapıları'' finds CMPE250 although the schedule
+page only has the English name. Two tables were added after the midterm: \texttt{hss\_course}
+holds the university's HSS list, replaced as a whole by each ingest, and \texttt{exam} holds
+the published final and excuse exam schedules with hours and rooms. Curricula are not in the
+database: they change every few years and their rules are prose, so they are packaged with the
+code as reviewed JSON files (Chapter~\ref{ch:impl}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=10mm and 8mm]
+  \node[ent] (term) {\textbf{term}\nodepart{two}\underline{term}\\year\\season};
+  \node[ent, right=of term] (dept) {\textbf{department}\nodepart{two}\underline{term, short\_name, name}};
+  \node[ent, below=12mm of term] (sec) {\textbf{section}\nodepart{two}\underline{id}\\term, short\_name\\code, section\\name, name\_norm\\credits, ects\\instructor, instr\_norm\\exam\_date, exam\_slot\\required\_for, departments\\warnings};
+  \node[ent, right=14mm of sec] (meet) {\textbf{meeting}\nodepart{two}section\_id (FK)\\kind (LEC/PS/LAB)\\idx, day, slot\\room};
+  \node[ent, below=10mm of meet] (quota) {\textbf{quota\_snapshot}\nodepart{two}term, code, section\\capacity\\open\_only\_for\\not\_open\_for\\rows\_json\\found, scraped\_at};
+  \node[ent, below=10mm of sec, xshift=-14mm] (pre) {\textbf{prerequisite}\nodepart{two}\underline{code}\\groups\_json\\alternatives\_json\\conditions\_json\\coreqs\_json, found};
+  \node[ent, right=6mm of pre] (cat) {\textbf{catalog\_course}\nodepart{two}\underline{code}\\name, name\_tr\\credits, ects\\tul, bolum\_kod\\syllabus\_id};
+  \node[draw, dashed, font=\scriptsize, align=left, right=of dept] (fts) {\textbf{section\_fts}, \textbf{catalog\_fts}\\(FTS5) code, names,\\instructor};
+  \node[ent, below=8mm of pre] (hss) {\textbf{hss\_course}\nodepart{two}\underline{code}\\name, department\\credits, ects\\prereq\_note\\description\\source, list\_date};
+  \node[ent, right=6mm of hss] (exam) {\textbf{exam}\nodepart{two}term, kind\\code, date\\slot, time\\instructor\\enrolled, room};
+
+  \draw (term) -- node[above, font=\scriptsize]{1 : N} (dept);
+  \draw (term) -- node[left, font=\scriptsize]{1 : N} (sec);
+  \draw (sec) -- node[above, font=\scriptsize]{1 : N} (meet);
+  \draw (sec.east) ++(0,-12mm) -| node[pos=0.25, below, font=\scriptsize]{1 : N} (quota.west);
+  \draw[dashed] (sec.south) ++(-10mm,0) -- node[left, font=\scriptsize]{N : 1, code} (pre.north);
+  \draw[dashed] (sec.south) ++(6mm,0) -- node[right, font=\scriptsize]{N : 1, code} (cat.north);
+  \draw[dashed] (sec.north east) -- node[right, font=\scriptsize, pos=0.4]{indexed by} (fts.south west);
+\end{tikzpicture}
+\caption{Entity-relationship diagram of the BounMCP database. Dashed lines are logical links by
+course code or the full-text index.}
+\label{fig:er}
+\end{figure}
+
+\section{Information Flow}
+
+\textbf{Ingest.} Figure~\ref{fig:ingest} shows the activity flow of a term ingest. The program
+first reads the department list (S2). Several programs share one prefix (for example
+\texttt{SWE} or \texttt{LL}), and the schedule page is keyed by the pair, so all pages of a
+prefix are fetched and merged before the prefix's sections are replaced in one transaction.
+For each section the quota page is fetched, and for each distinct course code the prerequisite
+page is fetched once. Every raw response is written to a snapshot directory before it is
+parsed. Errors on a single page are logged and counted, and the run continues; only the block
+page stops the run.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4.5mm]
+  \node[circle, fill=black, minimum size=3mm, inner sep=0] (start) {};
+  \node[act, below=of start] (a1) {Fetch department list (S2) and store departments};
+  \node[act, below=of a1] (a2) {Group \texttt{(short\_name, name)} pairs by prefix};
+  \node[act, below=of a2] (a3) {Fetch \texttt{sch.asp} for every pair of the prefix\\(paced 1 req/s, snapshot saved)};
+  \node[dec, below=of a3] (d1) {Page term =\\requested?};
+  \node[act, right=12mm of d1, minimum width=26mm] (fb) {Count fallback,\\skip page};
+  \node[act, below=of d1] (a4) {Parse sections and meetings, merge pages of the prefix};
+  \node[act, below=of a4] (a5) {Replace the prefix's sections in one transaction};
+  \node[act, below=of a5] (a6) {[\texttt{--quotas}] fetch and store a quota snapshot per section};
+  \node[act, below=of a6] (a7) {[\texttt{--prereqs}] fetch prerequisites once per course code};
+  \node[dec, below=of a7] (d2) {More\\prefixes?};
+  \node[circle, draw, below=of d2, minimum size=4mm, inner sep=0] (end) {};
+  \node[circle, fill=black, minimum size=2mm, inner sep=0] at (end) {};
+  \node[act, left=10mm of a3, minimum width=24mm, fill=red!8] (blk) {Block page:\\stop run};
+
+  \draw[arr] (start) -- (a1);
+  \draw[arr] (a1) -- (a2);
+  \draw[arr] (a2) -- (a3);
+  \draw[arr] (a3) -- (d1);
+  \draw[arr] (d1) -- node[above, font=\scriptsize]{no} (fb);
+  \draw[arr] (d1) -- node[right, font=\scriptsize]{yes} (a4);
+  \draw[arr] (a4) -- (a5);
+  \draw[arr] (a5) -- (a6);
+  \draw[arr] (a6) -- (a7);
+  \draw[arr] (a7) -- (d2);
+  \draw[arr] (d2) -- node[right, font=\scriptsize]{no} (end);
+  \draw[arr] (d2.west) -- ++(-36mm,0) |- node[pos=0.25, left, font=\scriptsize]{yes} (a3.west);
+  \draw[darr] (a3.west) ++(0,2mm) -- (blk.east |- {$(a3.west)+(0,2mm)$});
+\end{tikzpicture}
+\caption{Activity diagram of a term ingest (\texttt{bounmcp-ingest schedule}).}
+\label{fig:ingest}
+\end{figure}
+
+\textbf{Other ingest flows.} Three smaller flows fill the remaining tables: the catalog flow pages
+through the JSON backend, the exam flow reads the final and the excuse exam page (two requests)
+and then moves section exam dates to the published ones, and the HSS flow parses a PDF given on
+the command line and makes no request.
+
+\textbf{Question answering.} Figure~\ref{fig:sequence} shows a typical conversation. The student
+asks a question, the LLM client chooses one or more tools from the descriptions the server
+advertised at start-up, and the server answers each call with a single database query and
+returns typed JSON. The client then writes the answer in natural language. The server
+instructions suggest the order \texttt{search} $\rightarrow$ \texttt{details} $\rightarrow$
+\texttt{conflicts / prerequisites} for single questions, \texttt{remaining courses} $\rightarrow$
+\texttt{elective options} for graduation questions, and \texttt{plan\_semester} for timetables.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize]
+  \foreach \x/\n/\t in {0/s/Student, 4.4/c/LLM client, 9.2/m/BounMCP server, 13/d/SQLite} {
+    \node[draw, fill=black!8, minimum width=22mm, minimum height=7mm, font=\small] (\n) at (\x,0) {\t};
+    \draw[dashed, gray] (\x,-0.35) -- (\x,-10.2);
+  }
+  \newcommand{\msg}[5][]{\draw[arr, #1] (#2,#4) -- node[above, align=center, fill=white, inner sep=1pt]{#5} (#3,#4);}
+  \msg{9.2}{4.4}{-1.0}{\texttt{tools/list} result: 19 tools with schemas}
+  \msg{0}{4.4}{-2.3}{``Can I take CMPE443\\and CMPE481 together?''}
+  \msg{4.4}{9.2}{-3.2}{\texttt{boun\_get\_course\_details("CMPE481")}}
+  \msg{9.2}{13}{-3.9}{SELECT sections, meetings}
+  \msg[dashed]{13}{9.2}{-4.6}{rows}
+  \msg[dashed]{9.2}{4.4}{-5.3}{\texttt{CourseDetails} (JSON)}
+  \msg{4.4}{9.2}{-6.5}{\texttt{boun\_check\_schedule\_conflicts}\\\texttt{(["CMPE443.01", "CMPE481.01"])}}
+  \msg{9.2}{13}{-7.2}{SELECT meetings, exams}
+  \msg[dashed]{13}{9.2}{-7.9}{rows}
+  \msg[dashed]{9.2}{4.4}{-8.6}{\texttt{ConflictReport}: 0 hours with LAB 2}
+  \msg[dashed]{4.4}{0}{-9.8}{``Yes, if you register for\\LAB group 2 of CMPE443.''}
+\end{tikzpicture}}
+\caption{Sequence diagram of a schedule question.}
+\label{fig:sequence}
+\end{figure}
+
+\section{System Design}
+
+Figure~\ref{fig:architecture} shows the modules and their dependencies. The ingest side and the
+server side share only the database module and the data models, so they can be developed,
+tested and deployed separately. The timetable and curriculum logic lives in two modules that
+import neither the database nor the MCP library, which is what makes it testable against brute
+force.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm and 6mm]
+  \node[box, fill=blue!6] (site) {registration.bogazici.edu.tr\\(public ASP pages, JSON backend)};
+  \node[box, below=of site] (http) {\texttt{ingest/http.py}\\RegClient: 1 req/s, retries,\\cp1254 decoding, block detection};
+  \node[store, right=14mm of http] (snap) {raw\\snapshots};
+  \node[box, below=of http] (parse) {\texttt{ingest/parse\_*.py}\\departments, schedule, quota,\\prerequisites, exams, HSS};
+  \node[box, below=of parse] (run) {\texttt{ingest/run.py}, \texttt{cli.py}\\ingest flows, statistics};
+  \node[box, left=of parse, fill=blue!6] (pdf) {HSS list (PDF),\\exam schedule page};
+  \draw[arr] (pdf) -- (parse);
+  \node[box, right=of run] (models) {\texttt{models.py}\\pydantic records};
+  \node[store, below=of run] (db) {SQLite + FTS5\\\texttt{boun.sqlite}};
+  \node[box, right=of db] (dbpy) {\texttt{db.py}\\schema, loaders,\\read queries};
+  \node[box, below=of db] (srv) {\texttt{app.py}, \texttt{server.py}, \texttt{tools\_*.py}\\19 MCP tools, \texttt{/health}};
+  \node[box, right=of srv] (tm) {\texttt{schedule.py}, \texttt{curriculum.py}\\search and matching logic};
+  \node[box, below=of srv, fill=green!6] (cli) {LLM client (any MCP host)\\stdio or Streamable HTTP};
+
+  \draw[arr] (site) -- (http);
+  \draw[arr] (http) -- (snap);
+  \draw[arr] (http) -- (parse);
+  \draw[arr] (parse) -- (run);
+  \draw[arr] (run) -- (db);
+  \draw[darr] (models) -- (run);
+  \draw[darr] (dbpy) -- (db);
+  \draw[arr] (db) -- (srv);
+  \draw[darr] (tm) -- (srv);
+  \draw[arr, <->] (srv) -- (cli);
+  \begin{scope}[on background layer]
+    \node[draw, dashed, rounded corners, fit=(http)(parse)(run)(snap), inner sep=3mm, label={[font=\scriptsize]east:ingest (offline)}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{Module diagram. Solid arrows are data flow, dashed arrows are code dependencies.}
+\label{fig:architecture}
+\end{figure}
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Modules of the \texttt{bounmcp} package.}
+\label{tab:modules}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{50mm}|r|X|} \hline
+\textbf{Module} & \textbf{Lines} & \textbf{Responsibility} \\ \hline
+\texttt{models.py} & 156 & Pydantic records shared by ingest, database and tools; the course code pattern \\ \hline
+\texttt{ingest/http.py} & 121 & Paced HTTP client, retries, snapshots, block page detection \\ \hline
+\texttt{ingest/parse\_schedule.py} & 199 & Schedule pages (S1): label-based columns, LAB/P.S. rows, slot splitting, term check \\ \hline
+\texttt{ingest/parse\_prereq.py}, \texttt{parse\_quota.py}, \texttt{parse\_depart\-ments.py}, \texttt{text.py} & 205 & Prerequisite (S4), quota (S5) and department (S2) pages \\ \hline
+\texttt{ingest/parse\_finals.py} & 54 & Final and excuse exam schedules (S9, S10) \\ \hline
+\texttt{ingest/parse\_hss.py} & 75 & HSS list PDF (S17): columns by position \\ \hline
+\texttt{ingest/run.py}, \texttt{cli.py} & 268 & Ingest flows and the \texttt{bounmcp-ingest} command \\ \hline
+\texttt{db.py}, \texttt{schema.sql} & 435 + 131 & Schema, loaders, Turkish-aware normalization, read queries \\ \hline
+\texttt{schedule.py} & 271 & LAB/P.S. group choice, conflict cost, quota eligibility, section combination search, offering pattern \\ \hline
+\texttt{curriculum.py}, \texttt{curricula/*.json} & 190 + 274 & Curriculum and pool model, pool membership, matching of passed courses to slots; two CMPE curricula \\ \hline
+\texttt{app.py} & 164 & The MCP server object and helpers shared by the tool modules \\ \hline
+\texttt{server.py} & 373 & Course information tools, health route, transports \\ \hline
+\texttt{tools\_planning.py} & 539 & Curriculum, remaining courses, elective options, semester plan, alternative sections \\ \hline
+\texttt{tools\_campus.py} & 158 & Exam and room tools \\ \hline
+\texttt{tools\_models.py} & 432 & Output schemas of the tools \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+
+\textbf{Tool design.} All tools follow the same conventions: names start with \texttt{boun\_},
+every argument has a description and an example, the term defaults to the latest ingested term,
+course codes are normalized (\texttt{"cmpe 250"} becomes \texttt{CMPE250}), every tool is
+annotated \texttt{readOnlyHint=true}, \texttt{idempotentHint=true},
+\texttt{openWorldHint=false}, and every tool returns a typed pydantic model so the client
+receives both a JSON schema and structured content. Errors are raised as tool errors that name
+the next step, for example ``\emph{No sections of 'CMPE999' in term 2026/2027-1. Use
+boun\_search\_courses to find the right code, or pass another term.}''
+
+\textbf{Text search.} Turkish names are stored in a folded form (lower case, without
+diacritics, with \texttt{I/İ/ı} handled correctly), so a search for ``ozgur'' finds
+``ÖZGÜR''. The FTS5 index uses the \texttt{unicode61} tokenizer with diacritics removed.
+
+\textbf{Tool catalogue.} Table~\ref{tab:catalogue} summarizes the 31 designed tools; the 17
+in bold are implemented.
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Designed tool catalogue. Implemented tools are in bold.}
+\label{tab:catalogue}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|l|X|} \hline
+\textbf{Group} & \textbf{Tools} \\ \hline
+A. Planning & \textbf{get\_remaining\_courses}, \textbf{plan\_semester}, \textbf{check\_schedule\_conflicts}, \textbf{check\_prerequisites} \\ \hline
+B. Course information & \textbf{search\_courses}, \textbf{get\_course\_details}, \textbf{get\_course\_offering\_history}, \textbf{get\_course\_quota}, get\_syllabus, \textbf{get\_ects\_catalog}, get\_course\_description, \textbf{get\_elective\_options} \\ \hline
+C. People & \textbf{get\_instructor\_info} (courses only), get\_advisors, get\_prep\_school\_instructors, find\_contact \\ \hline
+D. Exams & \textbf{get\_final\_exam}, \textbf{get\_my\_exam\_calendar}, \textbf{get\_excuse\_exams} \\ \hline
+E. Rooms & \textbf{get\_room\_schedule}, \textbf{find\_empty\_room} \\ \hline
+F. Calendar, rules & get\_academic\_calendar, search\_regulations, get\_double\_major\_minor\_info, get\_summer\_school, get\_tuition\_fees, list\_programs \\ \hline
+G. Helpers & calculate\_gpa, check\_course\_load, \textbf{find\_alternative\_sections}, get\_graduation\_status \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+In addition, \textbf{boun\_list\_departments} and \textbf{boun\_get\_curriculum} are implemented
+as helpers. The 14 tools that are not implemented need sources that were not ingested (syllabi,
+advisors, the academic calendar, regulations, summer school, fees) or student grades.
+
+\section{User Interface Design (if applicable)}
+
+BounMCP has no graphical interface of its own. The user interface is the chat window of the MCP
+client. The server's role in the interface is the quality of the tool names, descriptions and
+outputs, which determine how well the client can use the tools and present the results. Clients
+such as Claude Desktop show each tool call and its result to the user, so the student can see
+which data an answer is based on.
+
+%======================================================================
+\chapter{IMPLEMENTATION AND TESTING}
+\label{ch:impl}
+
+\section{Implementation}
+
+The project is a Python 3.12 package managed with \texttt{uv}. It provides two commands:
+\texttt{bounmcp} (the MCP server) and \texttt{bounmcp-ingest} (the ingest program). The source
+survey was committed first (\texttt{TOOLS.MD}). The implementation was then developed on a
+feature branch in small commits, each adding one tested component: data models and fixtures, the
+four parsers, the HTTP client, the database, the ingest command and the MCP server, followed by
+a commit that fixed the prerequisite semantics, merged duplicate department pages and hardened
+the ingest and the conflict report. The branch was reviewed in pull request \#1, and the
+improvements from the review were added before it was merged into \texttt{main} on
+9 November 2026. The second half of the work (12 more tools, three new ingest flows, the curricula
+and the evaluation) was added on 17--19 December.
+
+Several details found during implementation were not visible in the source survey:
+\begin{itemize}
+  \item \textbf{Silent term fallback.} The schedule page returns the current term when the
+        requested term does not exist, with no error. Without the explicit check of the
+        \texttt{Semester} cell, an ingest of a non-existent term would have stored the current
+        term's data under the wrong term.
+  \item \textbf{Shared prefixes.} 83 department pages map to 73 course prefixes, because
+        programs such as thesis and non-thesis master's programs share a prefix. The first
+        version replaced a prefix's sections for each page, so the last page overwrote the
+        others; the fix merges all pages of a prefix first.
+  \item \textbf{Malformed prerequisite pages.} The prerequisite page has unclosed tags and
+        sometimes no outer table, so a DOM parser alone misplaces the inner tables. The parser
+        locates the inner tables with regular expressions on the raw text and decides from
+        their position whether a table holds AND-groups or OR-alternatives.
+  \item \textbf{Ambiguous ``not found''.} A course without prerequisites and a non-existent
+        course produce the same page. The database stores \texttt{found=false}, and the tool
+        tells the client that this does not prove the course has no prerequisites.
+\end{itemize}
+
+The second half of the project added findings of the same kind:
+\begin{itemize}
+  \item \textbf{A page crash hidden in old terms.} In the backfill, one department page of
+        2023/2024-2 listed 10 rooms for a section with 4 meetings, and the whole page was
+        rejected. No page of the current term has this shape, so the error had not appeared
+        before. Surplus rooms are now dropped with a warning.
+  \item \textbf{The HSS list is a PDF without column lines.} The PDF is an Excel export that draws
+        row borders only. The columns start at the same horizontal position on all 72 pages, so
+        each row is cropped by its border and its words are assigned to columns by position. All
+        487 courses on the list exist in the catalog, which serves as a check of the parser.
+  \item \textbf{Moved exams.} The exam date on the schedule page ingested in November and the
+        date on the exam page read in December differed for 13 courses. The evaluation found this:
+        the model's answer for one final was right and our answer key was wrong.
+  \item \textbf{Exam hours depend on the day.} Final exam slots normally start at 09:00, 12:00,
+        15:00 and 18:00, but on Friday the afternoon slots start at 14:15 and 18:00, and excuse
+        exams use different hours again. The hours are therefore read from the headings of the
+        exam page instead of being computed from the slot number.
+  \item \textbf{A conflict that is not avoidable.} A course that overlaps \emph{every} LAB group of
+        another course was first reported as an avoidable conflict, because each group on its own
+        can be avoided. Choosing the groups explicitly (Chapter 4) removes this error.
+  \item \textbf{Sources that disagree.} The CMPE curriculum lists CMPE343 as the prerequisite of
+        IE306, while the registration system accepts IE256, MATH343 or MATH344. The tool reports
+        the registration rule and says that the sources disagree.
+\end{itemize}
+
+Listing~\ref{lst:conflict} shows a real tool result for four sections of the 2026/2027-1 term.
+
+\begin{lstlisting}[caption={Output of \texttt{boun\_check\_schedule\_conflicts} for CMPE443.01, CMPE344.01, CMPE362.01 and IE310.01 (abridged).}, label={lst:conflict}]
+{"term": "2026/2027-1", "conflict_hours": 2, "ok": true,
+ "groups": ["CMPE344.01 LAB 1", "CMPE443.01 LAB 1"],
+ "conflicts": [
+  {"a": "CMPE443.01", "b": "CMPE362.01", "day": "W",  "slot": 6, "kind_a": "LEC", "kind_b": "LEC", "avoidable": false},
+  {"a": "CMPE362.01", "b": "IE310.01",   "day": "Th", "slot": 5, "kind_a": "LEC", "kind_b": "LEC", "avoidable": false}],
+ "final_clashes": []}
+\end{lstlisting}
+
+The \texttt{groups} field names the LAB groups to register for; overlaps with the other groups
+would be listed with \texttt{"avoidable": true}. Listing~\ref{lst:prereq} shows the prerequisite
+checker on MATH202 for a student who has passed only MATH101: the first row is satisfied, the
+second is not.
+
+\begin{lstlisting}[caption={Output of \texttt{boun\_check\_prerequisites} for MATH202 with \texttt{taken=[MATH101]}.}, label={lst:prereq}]
+{"code": "MATH202", "found": true,
+ "groups": [["MATH101", "MATH131"], ["MATH201", "MATH221"]],
+ "satisfied": false, "missing": ["MATH201"], "note": "course prerequisites not satisfied"}
+\end{lstlisting}
+
+Listing~\ref{lst:plan} shows a semester plan. The request names three courses and one elective
+pool; the result picks the sections and LAB groups and fills the pool with an HSS course that has
+a quota for the student's department.
+
+\begin{lstlisting}[caption={Output of \texttt{boun\_plan\_semester} for \texttt{courses=[CMPE443, CMPE481, CMPE344, HSS]}, \texttt{department=CMPE} (abridged).}, label={lst:plan}]
+{"term": "2026/2027-1", "search_complete": true, "excluded": [],
+ "plans": [{
+  "sections": [
+   {"section": "CMPE344.01", "times": ["T 09:00-10:50 NH 301", "W 16:00-16:50 BM A2", "LAB 1 F 11:00-12:50"],
+    "exam": "2026-12-22 09:00-12:00", "registration": "open"},
+   {"section": "CMPE443.01", "times": ["T 11:00-11:50 NH 305", "W 13:00-14:50 NH 305", "PS 1 T 12:00-12:50 BM A3",
+    "LAB 2 T 16:00-17:50 BM HW LAB"], "exam": "2026-12-21 12:00-15:00", "registration": "consent"},
+   {"section": "CMPE481.01", "times": ["M 13:00-14:50 BM B5", "T 14:00-14:50 BM B4"],
+    "exam": "2026-12-19 15:00-18:00", "registration": "open"},
+   {"section": "FA484.01", "times": ["Th 14:00-16:50 JF 331"], "registration": "open", "pool": "HSS"}],
+  "electives": [{"pool": "HSS", "picked": "FA484.01", "also_fit": ["FA490.01 ...", "LAW101.01 ...", "PSY101.01 ..."]}],
+  "credits": 14.0, "ects": 27.0, "conflict_hours": 0, "conflicts": [],
+  "groups": ["CMPE344.01 LAB 1", "CMPE443.01 LAB 2"], "final_clashes": [], "left_out": []}]}
+\end{lstlisting}
+
+\section{Testing}
+
+The test suite has 165 tests in 1,362 lines (Table~\ref{tab:tests}) and runs in about 2 seconds.
+All 165 tests pass. Tests use 19 fixture files saved from the live site, so they run offline and
+also document the page formats. The HTTP client is tested with a mock transport and an injected
+sleep function, so the pacing and retry logic is tested without real waiting. The server tests
+build small databases from the fixtures and from hand-made sections, and call every tool through an
+in-memory MCP client, which also checks that the server advertises exactly the expected tools.
+The group choice and the combination search are compared with brute force on 60 random timetables.
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Test suite.}
+\label{tab:tests}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{50mm}|c|X|} \hline
+\textbf{Test file} & \textbf{Tests} & \textbf{What is tested} \\ \hline
+\texttt{test\_parse\_schedule.py} & 11 & Slot and day splitting, current and past term layouts, LAB rows without rooms, TBA rows, term fallback, empty page, surplus rooms \\ \hline
+\texttt{test\_parse\_prereq.py} & 5 & AND-rows, padded codes, explicit alternatives, conditions, not-found page \\ \hline
+\texttt{test\_parse\_quota.py} & 4 & Consent, ``open only for'' and overflow rows, mixed rows, not-found page \\ \hline
+\texttt{test\_parse\_finals.py} & 2 & Dates, slots and hours from headings, a missing room, rejection of another page \\ \hline
+\texttt{test\_parse\_hss.py} & 4 & Columns by position, multi-line cells, a repeated code, replacing the list through the CLI \\ \hline
+\texttt{test\_parse\_departments.py}, \texttt{test\_models.py} & 6 & Department list; code normalization, decimal parsing, quota values \\ \hline
+\texttt{test\_http.py} & 9 & Pacing, retry on 5xx, no retry on 4xx, block page, decoding, User-Agent, snapshots \\ \hline
+\texttt{test\_db.py} & 8 & Turkish folding, round trips of the tables, idempotent replace, full-text search, history \\ \hline
+\texttt{test\_ingest\_run.py} & 10 & Ingest flows on a mock site: filters, shared prefixes, fallbacks, a broken page not aborting the run \\ \hline
+\texttt{test\_schedule.py} & 73 & Group choice and combination search against brute force (60 random cases), a course hitting every LAB group, three-way clashes, 10 quota cases, offering pattern \\ \hline
+\texttt{test\_curriculum.py} & 10 & Consistency of both curricula, pool patterns and exclusions, laboratory and credit rules, replacements covering two slots, matching that moves a flexible course, the management pool limit \\ \hline
+\texttt{test\_server\_tools.py} & 23 & Every MCP tool end-to-end, actionable errors, tool list and read-only annotations, moved exams and Friday hours \\ \hline
+\textbf{Total} & \textbf{165} & \\ \hline
+\end{tabularx}
+\end{center}
+\end{table}
+
+\section{Deployment}
+
+The server runs locally for a single student, or as an HTTP service for many.
+Figure~\ref{fig:deploy} shows both options.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=6mm and 10mm]
+  \node[box, minimum width=40mm] (cl) {LLM client (MCP host)};
+  \node[box, below=of cl, minimum width=40mm] (srv1) {\texttt{bounmcp} (stdio)};
+  \node[store, below=of srv1] (db1) {\texttt{boun.sqlite}};
+  \node[draw, dashed, fit=(cl)(srv1)(db1), inner sep=3mm, label={[font=\scriptsize]above:Student laptop}] (lap) {};
+  \node[box, right=30mm of srv1, minimum width=40mm] (srv2) {\texttt{bounmcp.server http}\\(Streamable HTTP)};
+  \node[store, below=of srv2] (db2) {\texttt{boun.sqlite}};
+  \node[box, above=of srv2, minimum width=40mm] (ing) {\texttt{bounmcp-ingest}\\(start of term, add/drop)};
+  \node[draw, dashed, fit=(ing)(srv2)(db2), inner sep=3mm, label={[font=\scriptsize]above:Server (not hosted)}] (srvbox) {};
+  \draw[arr, <->] (cl) -- (srv1);
+  \draw[arr] (srv1) -- (db1);
+  \draw[arr] (srv2) -- (db2);
+  \draw[arr] (ing.east) -- ++(4mm,0) |- (db2.east);
+  \draw[arr, <->, dashed] (cl.east) -- node[below, sloped, font=\scriptsize, pos=0.55]{HTTPS} (srv2.west);
+\end{tikzpicture}
+\caption{Deployment options: local stdio (used) and a shared HTTP server (works locally, not hosted).}
+\label{fig:deploy}
+\end{figure}
+
+\textbf{Building and running.}
+\begin{lstlisting}
+uv sync                                     # install dependencies
+uv run pytest                               # run the test suite
+uv run bounmcp-ingest schedule --term 2026/2027-1 --quotas --prereqs
+uv run bounmcp-ingest schedule --term 2025/2026-2   # a past term: sections only
+uv run bounmcp-ingest catalog               # course catalog
+uv run bounmcp-ingest exams                 # final and excuse exam schedules with rooms
+uv run bounmcp-ingest hss --pdf HSS.pdf     # the university's HSS list
+uv run bounmcp                              # MCP server on stdio
+uv run python -m bounmcp.server http        # MCP server over HTTP on $PORT (/mcp, /health)
+\end{lstlisting}
+For local use, the repository contains a \texttt{.mcp.json} file that registers the server with
+the MCP client. The database path is configured with \texttt{BOUNMCP\_DB}, and the allowed host
+names of the HTTP server with \texttt{BOUNMCP\_ALLOWED\_HOSTS} (DNS rebinding protection). The
+HTTP mode was tested locally (health route and MCP initialization) but the server is not hosted,
+and there is no Docker image.
+
+%======================================================================
+\chapter{RESULTS}
+\label{ch:results}
+
+\section{Ingested Data}
+
+A full ingest of the 2026/2027 Fall term was run on 6--8 November 2026 with quotas and
+prerequisites, followed by a catalog ingest. On 17 December the schedules of the 12 terms from
+2020/2021 Fall to 2025/2026 Spring were added, the schedule of the current term was read again,
+and the exam schedules and the HSS list were loaded. Table~\ref{tab:ingest} summarizes the
+database.
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Contents of the database on 17 December 2026.}
+\label{tab:ingest}
+\begin{center}
+\small
+\begin{tabular}{|l|r|} \hline
+\textbf{Quantity} & \textbf{Value} \\ \hline
+Terms & 13 \\ \hline
+Sections, all terms & 39,918 \\ \hline
+Meetings, all terms & 70,310 \\ \hline
+\multicolumn{2}{|l|}{\emph{Current term, 2026/2027-1}} \\ \hline
+Department pages (prefixes) & 83 (73) \\ \hline
+Sections / distinct courses & 2,860 / 1,400 \\ \hline
+Meetings (lecture / LAB / P.S.) & 5,502 (5,117 / 294 / 91) \\ \hline
+Sections with a final exam date & 1,251 \\ \hline
+Quota snapshots (7--8 November) & 2,877 \\ \hline
+Prerequisite pages / courses with prerequisite data & 1,399 / 368 \\ \hline
+Final exam lines / excuse exam lines & 1,078 / 1,076 \\ \hline
+\multicolumn{2}{|l|}{\emph{Not tied to a term}} \\ \hline
+Catalog courses & 11,337 \\ \hline
+Courses on the HSS list (offered this term) & 487 (138) \\ \hline
+Curricula & 2 (CMPE 2025, CMPE pre-2025) \\ \hline
+Raw snapshots & 5,456 files, 68 MB \\ \hline
+Database size & 18 MB \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+The ingest of the current term finished with no parser errors and no term fallbacks. The backfill
+had one parser error on one page (Chapter~\ref{ch:impl}), which was fixed and fetched again. The
+server's block page was never returned. Between 0 and 20 sections per term carry a warning, in
+almost all cases because the number of rooms on the page differs from the number of meetings.
+
+\section{Response Time}
+
+All tool calls made in the evaluation, and the heaviest calls we could construct, were repeated
+through an in-process MCP client on the full database. Calls took between 2 and 175~ms. The
+slowest are the elective pool that combines three other pools (175~ms for 223 matching courses)
+and a semester plan for ten courses with many sections (134~ms). A typical plan with three
+courses and one pool takes about 20~ms. All calls are below the 200~ms target.
+
+\section{End-to-End Evaluation}
+
+The 50 questions of Appendix~\ref{app:questions} were asked to Claude Sonnet 5.5 in three setups,
+once each, on 17 and 19 December 2026. Table~\ref{tab:eval} and Figure~\ref{fig:eval} show the
+result.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1.8mm,y=1mm,font=\small]
+  \definecolor{okc}{HTML}{1E4A8B}\definecolor{unk}{HTML}{B4BDC9}\definecolor{bad}{HTML}{D9542B}
+  \foreach \y/\name/\c/\u/\w in {0/With BounMCP/50/0/0,-14/With web search/45/2/3,-28/No tools/5/43/2} {
+    \node[anchor=east] at (-1,\y-4) {\name};
+    \fill[okc] (0,\y) rectangle (\c,\y-8);
+    \fill[unk] (\c,\y) rectangle (\c+\u,\y-8);
+    \fill[bad] (\c+\u,\y) rectangle (\c+\u+\w,\y-8);
+    \node[anchor=west] at (51,\y-4) {\c\ / \u\ / \w};
+  }
+  \foreach \x/\c/\l in {0/okc/correct,14/unk/abstained,30/bad/wrong} {\fill[\c] (\x,-40) rectangle ++(1.6,-4); \node[anchor=west] at (\x+2,-42) {\l};}
+\end{tikzpicture}
+\caption{Answers to the 50 questions in the three setups (correct / abstained / wrong).}
+\label{fig:eval}
+\end{figure}
+
+\begin{table}[H]
+\vskip\baselineskip
+\caption{Correct answers by category, and cost of the three setups.}
+\label{tab:eval}
+\begin{center}
+\small
+\begin{tabular}{|l|c|c|c|c|} \hline
+\textbf{Category} & \textbf{N} & \textbf{BounMCP} & \textbf{Web search} & \textbf{No tools} \\ \hline
+Course information & 7 & 7 & 7 & 0 \\ \hline
+Conflicts & 7 & 7 & 7 & 0 \\ \hline
+Prerequisites & 6 & 6 & 3 & 1 \\ \hline
+Quotas & 3 & 3 & 3 & 0 \\ \hline
+Curriculum & 8 & 8 & 8 & 2 \\ \hline
+HSS electives & 5 & 5 & 5 & 1 \\ \hline
+Offering history & 4 & 4 & 4 & 1 \\ \hline
+Final exams & 4 & 4 & 2 & 0 \\ \hline
+Rooms & 2 & 2 & 2 & 0 \\ \hline
+Planning & 4 & 4 & 4 & 0 \\ \hline
+\textbf{Correct} & \textbf{50} & \textbf{50} & \textbf{45} & \textbf{5} \\ \hline
+Abstained (``UNKNOWN'') & & 0 & 2 & 43 \\ \hline
+Wrong & & 0 & 3 & 2 \\ \hline
+Median time per answer & & 4.3 s & 24.5 s & 4.3 s \\ \hline
+Tool calls per question & & 1.6 & 6.0 & 0 \\ \hline
+Registration pages fetched & & 0 & 157 & 0 \\ \hline
+Model cost for 50 questions & & \$1.12 & \$3.49 & \$0.35 \\ \hline
+\end{tabular}
+\end{center}
+\end{table}
+
+\textbf{Without tools} the model does what it should: it says that it cannot know the answer in
+43 of 50 cases. The 5 correct answers are three yes/no questions, a count and a fall-or-spring question, which
+can be guessed, and the 2 wrong ones
+are a prerequisite and a list of remaining courses that it guessed.
+
+\textbf{With web search} the model answered 45 questions correctly. This is a much stronger
+baseline than we expected at the midterm: the registration pages are public and the model finds
+and reads them. Its three wrong answers are all in the prerequisite category. It named one of the
+three courses that satisfy the prerequisite of CMPE250, accepted the curriculum's prerequisite for
+IE306 although the registration system does not, and said that CMPE462 needs no instructor consent.
+In all three cases the fact is on the prerequisite or quota page of the registration system, which
+a search engine does not lead to. Its two abstentions are the hour and the rooms of a final exam.
+It took 5.7 times as long per answer (median 24.5~s against 4.3~s, up to 121~s for one question),
+made 301 tool calls against 78, and read 157 pages of the registration system during the 50
+questions.
+
+\textbf{With BounMCP} all 50 answers were correct, with one or two tool calls for most questions.
+
+\textbf{How far these numbers go.} The result supports three statements: an assistant without
+tools cannot answer these questions; BounMCP answers them correctly; and compared with web search
+it is several times faster and puts no load on the university's servers while answering. It does
+\emph{not} establish that BounMCP is more accurate than web search in general. The difference is
+5 questions out of 50, each setup was run once, and an exact sign test on the 5 questions that
+differ gives $p = 0.06$. The questions were written by the project team after the tools, so they
+ask what the tools can answer; a question about the academic calendar or about a course
+description would favour web search, because BounMCP has no such data. The answer key was
+computed independently of the tools, \fillme{and was / but has not yet been} checked by hand by
+the team. The evaluation also served as a test: its first run exposed the moved exam dates
+(Chapter~\ref{ch:impl}), after which the data was refreshed and all setups were run again.
+
+\section{Limitations}
+
+\begin{itemize}
+  \item \textbf{One department's curriculum.} \texttt{get\_remaining\_courses} and the department
+        pools work for Computer Engineering only. The HSS pool, quotas and planning work for
+        every department.
+  \item \textbf{Quotas are a snapshot of 7--8 November.} The tools know which departments may
+        register, not how many seats are left.
+  \item \textbf{The HSS list is the one published in September 2025}, the newest we had. The tool
+        returns the date of the list with every answer.
+  \item \textbf{Elective rules that are prose.} ``Any quantum computation elective'' and the GPA
+        condition for CMPE5XX courses are returned as notes and are not checked.
+  \item \textbf{Summer terms are not ingested}, and grades, GPA and class standing are never
+        checked.
+  \item \textbf{The published exam schedule exists for the current term only}, so exam rooms of
+        past terms are unknown.
+\end{itemize}
+
+%======================================================================
+\chapter{CONCLUSION}
+\label{ch:conclusion}
+
+We surveyed the public data sources of Boğaziçi's registration system, designed a database and a
+catalogue of 31 MCP tools, and implemented a tested ingest pipeline and 19 read-only tools, 17 of
+them from the catalogue. The database holds 13 terms with 39,918 sections, the quotas and
+prerequisites of the current term, the final and excuse exam schedules, the university's HSS list
+and two Computer Engineering curricula. The tools answer single questions (sections, conflicts,
+prerequisites, quotas, exams, rooms, instructors) and the two planning questions the project
+set out to answer: which courses a student still needs, and which sections can be taken together
+this term.
+
+In an evaluation on 50 questions, an assistant with BounMCP answered all of them correctly in a
+median of 4.3 seconds. The same assistant without tools answered 5, and with web search 45, taking
+5.7 times as long and reading 157 live pages. The honest summary is that for public registration
+data a dedicated server is not the only way to get correct answers, but it is the fast and
+polite one, and it is the reliable one for facts that sit on pages a search does not reach and for
+results that have to be computed, such as the choice of laboratory groups.
+
+Four of the five success criteria were met as stated; the evaluation criterion was met with the
+reservations given in Chapter~\ref{ch:results}. Three things planned at the midterm were not
+done: curricula of two more departments, the advisor list and the academic calendar.
+
+Future work, in order of value to students: (i) curricula of more departments, which is manual
+work per department because the pages differ; (ii) a scheduled ingest during registration so
+that quotas are current; (iii) the academic calendar and advisors; (iv) a hosted server so that
+students do not have to install anything; and (v) a larger evaluation with questions collected
+from students rather than written by the authors, several runs per setup and more than one model.
+
+\bibliographystyle{styles/fbe_tez_v11}
+\bibliography{references}
+
+\appendix
+\chapter{EXAMPLE TOOL SCHEMA}
+
+The MCP client receives the following description of the conflict checker when it lists the
+server's tools (input schema shown, output schema omitted).
+
+\begin{lstlisting}
+name: boun_check_schedule_conflicts
+title: Check schedule conflicts
+description: Count weekly time-slot overlaps and final exam clashes between the
+  given sections. A student attends one LAB / PS group of a section, so the
+  best groups are chosen first and overlaps with other groups are marked
+  avoidable. Advisors normally allow at most 2 conflicting hours.
+annotations: readOnlyHint=true, idempotentHint=true, openWorldHint=false
+inputSchema:
+  sections: array of string, 2..12 items,
+            "Section references like ['CMPE250.01', 'MATH201.02']"   (required)
+  term:     string or null,
+            "Term like '2026/2027-1'; defaults to the latest ingested term"
+\end{lstlisting}
+
+
+\chapter{EVALUATION QUESTIONS}
+\label{app:questions}
+
+The 50 questions of the end-to-end evaluation, in the language in which they were asked, with the
+expected answer. Each question was followed by a line stating the answer format.
+
+{\scriptsize
+\begin{longtable}{|r|p{20mm}|p{78mm}|p{38mm}|} \hline
+\textbf{\#} & \textbf{Category} & \textbf{Question} & \textbf{Expected answer} \\ \hline \endhead
+1 & Course information & Bu dönem CMPE250'yi hangi hoca veriyor? & BAHRİ ATAY ÖZGÖVDE \\ \hline
+2 & Course information & Bilgisayar mühendisliği (CMPE) bölümünün bu dönemki 'yapay öğrenme' dersini kim veriyor? & İNCİ MELİHA BAYTAŞ \\ \hline
+3 & Course information & How many ECTS is CMPE481 this term? & 10 \\ \hline
+4 & Course information & How many sections of MATH201 are offered this term? & 4 \\ \hline
+5 & Course information & CMPE350 bu dönem açıldı mı? & no \\ \hline
+6 & Course information & CMPE344'ün Salı günkü dersi hangi sınıfta? & NH 301 \\ \hline
+7 & Course information & CMPE322 derslerinin gün ve başlangıç saatleri neler? & Th 09:00, Th 10:00, T 14:00 \\ \hline
+8 & Conflicts & CMPE250.01 ile IE310.01 haftada kaç saat çakışıyor? & 2 \\ \hline
+9 & Conflicts & How many hours per week do CMPE362.01 and IE310.01 overlap? & 1 \\ \hline
+10 & Conflicts & CMPE443.01 ve CMPE481.01'i birlikte alacağım. Hiç çakışma olmaması için CMPE443'ün hangi LAB grubunu seçmeliyim? & 2 \\ \hline
+11 & Conflicts & CMPE443.01 ile ED211.01'i birlikte alırsam, en uygun lab grubunu seçsem bile en az kaç saat çakışma olur? & 1 \\ \hline
+12 & Conflicts & If I take CMPE443.01, CMPE344.01, CMPE362.01 and IE310.01 and choose the best lab groups, what is the minimum number of conflicting hours per week? & 2 \\ \hline
+13 & Conflicts & CMPE220.02 alıyorum. Bununla çakışmayan MATH102 section'ları hangileri? & MATH102.02 \\ \hline
+14 & Conflicts & CMPE344.01 ve CMPE462.01 ders programında çakışıyor mu? & yes \\ \hline
+15 & Prerequisites & Sadece MATH101'i geçtim. Kayıt sistemine göre MATH202'yi alabilir miyim? & no \\ \hline
+16 & Prerequisites & I passed MATH101 and MATH201. Do I satisfy the course prerequisites of MATH202? & yes \\ \hline
+17 & Prerequisites & Kayıt sistemine göre CMPE250'nin ön koşulunu hangi dersler (herhangi biri) sağlar? & CMPE160, CMPE210, IE201 \\ \hline
+18 & Prerequisites & CMPE343'ü geçtim ama IE256, MATH343 ya da MATH344 almadım. Kayıt sistemindeki IE306 ön koşulunu sağlıyor muyum? & no \\ \hline
+19 & Prerequisites & I passed PSY111 but not PSY101. Do I meet the prerequisite of PSY241? & yes \\ \hline
+20 & Prerequisites & CMPE462'yi almak için hocanın onayı (consent) gerekiyor mu? & yes \\ \hline
+21 & Quotas & CMPE322.01'de bilgisayar mühendisliği lisans öğrencileri için kontenjan kaç? & 120 \\ \hline
+22 & Quotas & HIST105.01'de bilgisayar mühendisliği bölümüne kota ayrılmış mı? & no \\ \hline
+23 & Quotas & Which EC101 section gives a quota specifically to the Computer Engineering department? & EC101.05 \\ \hline
+24 & Curriculum & CMPE'nin 2025 müfredatında 4. dönemdeki seçmeli olmayan (kodu belli) dersler neler? & MATH202, EE212, CMPE222, CMPE244, TK222 \\ \hline
+25 & Curriculum & CMPE 2025 müfredatında toplam kaç HSS seçmelisi var? & 2 \\ \hline
+26 & Curriculum & In the pre-2025 CMPE curriculum, which two courses does CMPE354 replace? & CMPE352, CMPE451 \\ \hline
+27 & Curriculum & Eski (2025 öncesi) CMPE müfredatındaki tamamlayıcı (CC) seçmelilerin en az kaçı CMPE kodlu olmalı? & 3 \\ \hline
+28 & Curriculum & EE310, CMPE öğrencileri için tamamlayıcı (complementary) seçmeli olarak sayılır mı? & no \\ \hline
+29 & Curriculum & Can BIO333 (Biochemistry Laboratory) count as a science elective in the CMPE 2025 curriculum? & no \\ \hline
+30 & Curriculum & 2025 öncesi CMPE müfredatındayım. Geçtiğim dersler: MATH101, MATH102, PHYS121, PHYS201, PHYS202, CHEM105, CMPE150, CMPE160, CMPE220, CMPE230, CMPE240, CMPE250, CMPE260, EC101, EC102, MATH201, MATH202, EE210, EE212, TK221, TK222, CMPE300, CMPE322, CMPE343, HTR311, HTR312, PSY101. Kodu belli zorunlu derslerden hangileri kaldı? (Müfredattaki asıl kodları yaz, yerlerine geçen yeni dersleri değil.) & CMPE344, IE310, CMPE321, CMPE350, CMPE352, CMPE362, IE306, CMPE443, CMPE451, CMPE492 \\ \hline
+31 & Curriculum & I follow the pre-2025 CMPE curriculum and passed: MATH101, MATH102, PHYS121, PHYS201, PHYS202, CHEM105, CMPE150, CMPE160, CMPE220, CMPE230, CMPE240, CMPE250, CMPE260, EC101, EC102, MATH201, MATH202, EE210, EE212, TK221, TK222, CMPE300, CMPE322, CMPE343, HTR311, HTR312, PSY101. How many HSS electives do I still need? & 1 \\ \hline
+32 & HSS electives & PHIL131 üniversitenin HSS listesinde var mı? & yes \\ \hline
+33 & HSS electives & Bu dönem açılan ve HSS listesinde olan, Japon animasyonu hakkındaki dersin kodu ne? & FILM431 \\ \hline
+34 & HSS electives & Which courses with a LAW code are on the HSS list and offered this term? & LAW101, LAW103, LAW207, LAW208, LAW209 \\ \hline
+35 & HSS electives & CMPE öğrencisiyim, bu dönem CMPE443.01 alıyorum. Onunla çakışmayan, final sınavı aynı saatte olmayan ve benim bölümüme kapalı olmayan bir HSS dersi (section) öner. & any of 84 valid answers, e.g. AD409.02 \\ \hline
+36 & HSS electives & I'm a CMPE student taking CMPE322.01, CMPE343.01 and IE310.01. Suggest one HSS section that adds no conflict, has no final at the same time as these, and is open to my department. & any of 50 valid answers, e.g. AD409.02 \\ \hline
+37 & Offering history & 2022/2023 güz döneminde CMPE250'yi kim verdi? & ÖZLEM DURMAZ İNCEL \\ \hline
+38 & Offering history & In which season is CMPE443 normally offered? & FALL \\ \hline
+39 & Offering history & CMPE350 en son hangi dönemde açıldı? & 2025/2026-2 \\ \hline
+40 & Offering history & How many different people taught CMPE300 from 2020/2021 fall up to and including this term? & 1 \\ \hline
+41 & Final exams & CMPE322 finali hangi tarihte? & 2026-12-18 \\ \hline
+42 & Final exams & What time does the CMPE443 final start? & 12:00 \\ \hline
+43 & Final exams & CMPE250 finali hangi salonda ya da salonlarda? & NH301,304,305 \\ \hline
+44 & Final exams & CMPE362.01, CMPE322.01, CMPE343.01, IE310.01 alıyorum. Hangi gün iki finalim var? & 2026-12-18 \\ \hline
+45 & Rooms & Pazartesi 09:00'da BM A2'de hangi section'ın dersi var? & CMPE101.01 \\ \hline
+46 & Rooms & Which NH classroom has no class on Tuesday from 14:00 to 16:00? Name one. & any of 3 valid answers, e.g. NH 202 \\ \hline
+47 & Planning & Birinci sınıf CMPE öğrencisiyim. MATH101, PHYS121, CHEM105, CMPE101 ve EC101 için çakışmasız bir program yap (kotası bölümüme açık section'lardan). & a conflict-free section of each: MATH101, PHYS121, CHEM105, CMPE101, EC101 \\ \hline
+48 & Planning & Cuma günüm tamamen boş olsun istiyorum. MATH101, PHYS121, CHEM105, CMPE101, EC101 derslerinden hangisi bu yüzden alınamaz? & CMPE101 \\ \hline
+49 & Planning & I'm a CMPE student. Give me one section each for CMPE220, MATH201, EE210 and PHYS201 with no time conflicts. & a conflict-free section of each: CMPE220, MATH201, EE210, PHYS201 \\ \hline
+50 & Planning & CMPE443.01'i almak zorundayım, CMPE250, IE310 ve MATH202'den de birer section istiyorum. En az çakışmalı programda haftada kaç saat çakışma olur? & 3 \\ \hline
+\end{longtable}}
+
+\end{document}

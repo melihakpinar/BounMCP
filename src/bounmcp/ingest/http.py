@@ -2,7 +2,7 @@
 
 - one request per second (monotonic clock, injectable sleep for tests)
 - every raw response is written to a snapshot directory so parsers can be re-run offline
-- ASP pages are decoded as windows-1254 (the server declares no usable charset)
+- /scripts ASP pages are decoded as windows-1254 (the server declares no usable charset); /buis pages are utf-8
 - the "Alert" / reCAPTCHA page aborts the run instead of being retried
 """
 
@@ -102,10 +102,10 @@ class RegClient:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(content)
 
-    def get_asp(self, path: str, params: dict[str, str], key: str) -> str:
+    def get_asp(self, path: str, params: dict[str, str], key: str, encoding: str = ASP_ENCODING) -> str:
         r = self._get(path, params, accept="text/html")
         r.raise_for_status()
-        text = r.content.decode(ASP_ENCODING)
+        text = r.content.decode(encoding)
         if any(marker in text for marker in _BLOCK_MARKERS):
             raise Blocked(f"block page returned for {path}")
         self._snapshot(key, ".html", r.content)
